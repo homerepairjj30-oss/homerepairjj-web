@@ -54,7 +54,23 @@ try {
   assert.match(await page.locator('#out').innerText(),/Requiere visita técnica/);
   assert.doesNotMatch(await page.locator('#marketList').innerText(),/72\.00–144\.00 €/);
   assert.match(await page.locator('#marketList').innerText(),/revisión técnica/i);
-  assert.deepEqual(errors,[]);
+  // Precio propio solo con alcance y zona confirmados.
+  await page.getByRole('button',{name:'Modificar solicitud'}).click();
+  await page.locator('#surface').selectOption('Buen estado aparente');
+  await page.locator('#localArea').check();
+  await page.getByRole('button',{name:'Fontanería',exact:true}).click();
+  // El trabajo de grifería ya sigue seleccionado de las pruebas anteriores.
+  await page.getByRole('checkbox',{name:/Confirmo que es cambiar UN grifo/}).check();
+  await page.getByRole('button',{name:'Preparar mi solicitud'}).click();
+  await page.locator('#result').waitFor({state:'visible'});
+  assert.match(await page.locator('#approvedList').innerText(),/55–75 € SIN IVA/);
+  assert.match(await page.locator('#out').innerText(),/55–75 € SIN IVA/);
+  await page.getByRole('button',{name:'Modificar solicitud'}).click();
+  await page.locator('#extraWork').check();
+  await page.getByRole('button',{name:'Preparar mi solicitud'}).click();
+  assert.doesNotMatch(await page.locator('#approvedList').innerText(),/55–75 € SIN IVA/);
+  assert.match(await page.locator('#approvedList').innerText(),/valoración individual/);
+    assert.deepEqual(errors,[]);
   console.log('OK — E2E móvil: categorías, envío, medidas, precio condicionado y humedad.');
 } finally {
   await browser.close();
