@@ -55,3 +55,10 @@ test('la web conserva precios privados bloqueados y muestra el control real por 
   assert.match(html,/NO es presupuesto cerrado/);
   assert.doesNotMatch(html,/localStorage|sessionStorage/);
 });
+
+test('la interfaz no muestra un precio de mercado fijo si debe bloquear la valoración',()=>{
+  const html=readFileSync(new URL('./jj-preview.html',import.meta.url),'utf8');
+  assert.match(html,/price\.textContent='Referencia de mercado condicionada al estado de la obra\.'/);
+  assert.doesNotMatch(html,/price\.textContent='Referencia publicada: '/);
+  assert.match(html,/q\.status==='market_reference_only'/);
+});
