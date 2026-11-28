@@ -33,6 +33,6 @@ jobs:
         run: node --test jj-*.test.mjs
       - name: Asegurar que no se publican tarifas privadas ni resultados de compilación
         run: |
-          grep -q "rates:\[\]" jj-preview.html
+          grep -Fq 'rates:[]' jj-preview.html
           test ! -e dist/index.html
           echo 'Comprobación del asistente en rama de pruebas. Sin despliegue a producción.'
