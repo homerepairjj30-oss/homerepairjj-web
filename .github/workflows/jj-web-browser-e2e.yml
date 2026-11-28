@@ -1,0 +1,37 @@
+name: Probar asistente web JJ en navegador móvil
+
+on:
+  push:
+    branches: [jj-asistente-preview]
+    paths:
+      - 'jj-preview.html'
+      - 'jj-browser-e2e.mjs'
+      - 'jj-public-reference-quote.mjs'
+      - 'jj-market-references.mjs'
+      - '.github/workflows/jj-web-browser-e2e.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  navegador-movil:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Instalar Playwright para pruebas
+        run: |
+          npm install --no-save --no-package-lock playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Servir la vista previa y probar en Chromium móvil
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/jj-preview-server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8765/jj-preview.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node jj-browser-e2e.mjs
