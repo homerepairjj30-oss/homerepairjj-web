@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JJ · Asistente de presupuestos | Home Repair JJ</title>
+<style>
+:root{color-scheme:light;--olive:#495c40;--sand:#f1e5d2;--ink:#243126;--line:#d6d9ce}
+*{box-sizing:border-box}body{margin:0;padding:16px;background:#f6f3ee;color:var(--ink);font:16px/1.5 system-ui,-apple-system,sans-serif}
+main{max-width:760px;margin:auto;padding:clamp(16px,4vw,32px);background:white;border:1px solid var(--line);border-radius:20px;box-shadow:0 6px 28px #25312012}
+header{display:flex;gap:14px;align-items:center;margin-bottom:18px}header svg{width:64px;height:64px;padding:10px;border-radius:14px;background:var(--olive);flex:none}h1{font-size:1.4rem;line-height:1.25;margin:0}h2{font-size:1.1rem;margin-top:26px}
+small,.muted{color:#596157}label{display:block;margin:12px 0;font-weight:600}input,textarea,select{width:100%;font:inherit;border:1px solid #abb5a8;border-radius:10px;padding:11px;background:#fff;color:var(--ink)}
+textarea{resize:vertical;min-height:90px}button,.action{display:inline-block;border:0;border-radius:10px;background:var(--olive);color:#fff;font:inherit;padding:11px 15px;cursor:pointer;text-decoration:none;margin:5px 6px 5px 0}
+button:hover,.action:hover{filter:brightness(.94)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #b7a274;outline-offset:2px}
+fieldset{border:1px solid var(--line);border-radius:12px;padding:14px;margin:16px 0}legend{font-weight:700;padding:0 7px}
+fieldset label{font-weight:400;display:flex;gap:9px;align-items:flex-start;margin:9px 0}
+input[type=checkbox]{width:auto;flex:none;accent-color:var(--olive);margin-top:5px}
+.category{margin:6px 5px 4px 0;background:#e9eddf;color:#283a2c;border:1px solid #bdc8b8}
+.category[aria-pressed=true]{background:var(--olive);color:white}
+#tasks{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:4px 14px}
+.notice{background:var(--sand);border-radius:12px;padding:12px 15px;margin:18px 0}
+#out{white-space:pre-wrap;background:#f7f7f3;border:1px solid var(--line);padding:14px;border-radius:12px;overflow-wrap:anywhere}
+#result[hidden],#form[hidden]{display:none}
+#result .action{display:inline-block}#edit{background:#e5e8dc;color:#263728}
+footer{border-top:1px solid var(--line);margin-top:24px;padding-top:14px;font-size:13px;color:#586257}
+a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
+</style>
+</head><body><main>
+<header>
+<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 18h20v3H2zM5 18v-5a7 7 0 0 1 14 0v5M10 6V3h4v3M12 3v10"/></svg>
+<div><h1>JJ · Asistente de presupuestos</h1><small>HOME REPAIR JJ · PRESUPUESTO ORIENTATIVO</small></div>
+</header>
+<p><a href="./index.html">← Volver a Home Repair JJ</a></p>
+<p id="chat">¡Hola! Soy JJ. Cuéntame qué reparación o reforma necesitas.</p>
+<div class="notice">Esta herramienta prepara una <strong>solicitud orientativa</strong>. No constituye un presupuesto cerrado ni una oferta contractual. El precio definitivo requiere revisar medidas, materiales y estado de la obra.</div>
+<h2>1. Selecciona los trabajos</h2>
+<div id="choices" aria-label="Filtrar trabajos por categoría"></div>
+<form id="form">
+<fieldset><legend>Trabajos solicitados (puedes elegir varios)</legend><div id="tasks"></div></fieldset>
+<fieldset id="approvedScopes" hidden><legend>Para valorar trabajos sencillos</legend>
+<p class="muted">Si se trata de una sustitución o reparación sencilla, confirma lo que se indica. No marques la casilla si tienes dudas o hay una complicación.</p>
+<div id="scopeChecks"></div></fieldset>
+<label for="details">¿Qué necesitas exactamente? Indica medidas y cantidades</label>
+<textarea id="details" rows="4" required maxlength="1800" placeholder="Ejemplo: cambiar un grifo y pintar el techo de una habitación de 12 m². Indica superficies reales; los m² de vivienda no equivalen a m² de pared."></textarea>
+<label for="surface">Estado de las superficies o instalación</label>
+<select id="surface" required>
+<option value="">Selecciona el estado</option>
+<option value="Buen estado aparente">Buen estado aparente</option>
+<option value="Grietas o desconchados">Grietas o desconchados</option>
+<option value="Humedad o moho">Humedad o moho</option>
+<option value="Desniveles o irregularidades">Desniveles o irregularidades</option>
+<option value="No lo sé">No lo sé</option>
+<option value="No aplica">No aplica</option>
+</select>
+<fieldset><legend>Detalles opcionales</legend>
+<label><input type="checkbox" id="own">Aporto los materiales</label>
+<label><input type="checkbox" id="waste">Necesito retirada de escombros</label>
+</fieldset>
+<label for="town">Localidad donde se haría el trabajo</label>
+<input id="town" required maxlength="100" autocomplete="address-level2" placeholder="Ej.: Tarragona">
+<label><input type="checkbox" id="localArea">Confirmo que está en Tarragona o alrededores (aproximadamente 30 km) y que se trata de una visita ordinaria, sin urgencia.</label>
+<label><input type="checkbox" id="extraWork">Puede requerir obra adicional, avería oculta, dificultad especial o trabajos previos.</label>
+<p class="muted" id="conditionHint" aria-live="polite">Si hay humedad, grietas o irregularidades, habrá que valorar los trabajos de preparación después de una visita.</p>
+<fieldset>
+<legend>Antes de continuar</legend>
+<label><input type="checkbox" id="ack" required>Entiendo que recibiré una valoración orientativa o una solicitud pendiente de revisión, y que el importe definitivo puede variar tras una visita.</label>
+<p class="muted">Consulta la <a href="./privacidad.html" target="_blank" rel="noopener noreferrer">información de privacidad</a>. Tus respuestas se procesan en esta página y solo se compartirán cuando tú elijas abrir WhatsApp o tu correo. Podrás revisar el texto antes de enviarlo.</p>
+</fieldset>
+<p id="error" role="alert" aria-live="assertive"></p>
+<button type="submit">Preparar mi solicitud</button>
+</form>
+<section id="result" hidden aria-live="polite">
+<h2>2. Revisa tu solicitud</h2>
+<p id="out"></p>
+<p class="notice" id="pricingNotice">Los precios y tiempos quedan pendientes hasta verificar las tarifas y condiciones de la obra. No se inventan importes.</p>
+<section id="approvedSection" hidden aria-label="Precios orientativos propios Home Repair JJ"><h2>Orientación Home Repair JJ</h2><p class="muted">Los siguientes rangos se aplican exclusivamente a los trabajos sencillos confirmados. Son importes SIN IVA, sin suministro de materiales, no vinculantes y sujetos a revisión. No se suman automáticamente porque una visita puede agrupar varios trabajos.</p><div id="approvedList"></div></section>
+<section id="marketSection" hidden aria-label="Referencias de precios de mercado"><h2>Referencias de mercado publicadas</h2><p class="muted">Estos rangos proceden de guías públicas de 2025–2026. No son tarifas de Home Repair JJ ni un presupuesto para tu obra. Cada fuente tiene un alcance distinto y puede incluir o excluir materiales e IVA. No se suman automáticamente.</p><div id="marketList"></div><p class="muted">Los cálculos por m² requieren superficies medidas de verdad. No se suman trabajos diferentes ni se añade IVA cuando las fuentes no indican las mismas condiciones.</p></section>
+<a class="action" id="mail" href="#">Abrir correo</a>
+<a class="action" id="wa" href="#" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
+<button type="button" id="edit">Modificar solicitud</button>
+<p class="muted">Al pulsar correo o WhatsApp se abrirá esa aplicación con el mensaje preparado; <strong>tú tendrás que confirmar el envío</strong>. No se envía automáticamente.</p>
+</section>
+<footer>Servicio de orientación sin conexión a la aplicación privada. No almacena solicitudes en servidores ni recoge fotos. Los cálculos solo mostrarán importes cuando existan tarifas públicas expresamente aprobadas. <a href="./aviso-legal.html">Aviso legal</a> · <a href="./privacidad.html">Privacidad</a></footer>
+</main>
+<script type="module">
+import {estimate} from './jj-estimate.mjs';
+import {referencesFor} from './jj-market-references.mjs';
+import {referenceQuote} from './jj-public-reference-quote.mjs';
+import {approvedSimpleJobs,approvedSimpleQuote} from './jj-approved-simple-prices.mjs';
+// Seguridad comercial: sin autorización expresa NO hay tarifas expuestas públicamente.
+const catalog={version:'pending-verification',rates:[]};
+const groups={
+ 'Baño':['Cambiar váter','Cambiar plato de ducha','Mampara','Alicatado','Fontanería','Reforma completa'],
+ 'Fontanería':['Grifería','Fugas','Instalación de agua','Desagües'],
+ 'Electricidad':['Iluminación','Enchufes','Instalación eléctrica'],
+ 'Pintura y pladur':['Pintar paredes','Pintar techos','Pladur'],
+ 'Parquet y suelos':['Colocar suelo','Rodapiés','Retirar suelo'],
+ 'Otros trabajos':['Aire acondicionado','Puertas','Ventanas','Otro']
+};
+const $=id=>document.getElementById(id);
+const allJobs=[...new Set(Object.values(groups).flat())];
+const selected=new Set();
+const scopeConfirmed=new Set();
+let visible='Todos';
+function renderCategories(){
+ $('choices').replaceChildren();
+ for(const cat of ['Todos',...Object.keys(groups)]){
+  const b=document.createElement('button');b.type='button';b.className='category';
+  b.textContent=cat;b.setAttribute('aria-pressed',String(cat===visible));
+  b.addEventListener('click',()=>{visible=cat;renderCategories();renderTasks()});
+  $('choices').append(b);
+ }
+}
+function renderTasks(){
+ $('tasks').replaceChildren();
+ const names=visible==='Todos'?allJobs:groups[visible];
+ for(const name of names){
+  const label=document.createElement('label'),c=document.createElement('input');
+  c.type='checkbox';c.value=name;c.checked=selected.has(name);
+  c.addEventListener('change',()=>{if(c.checked)selected.add(name);else {selected.delete(name);scopeConfirmed.delete(name)}renderScopes()});
+  label.append(c,' '+name);$('tasks').append(label);
+ }
+ $('chat').textContent=selected.size
+  ?'Has seleccionado '+selected.size+' trabajo(s). Puedes añadir otros de distintas categorías.'
+  :'¡Hola! Soy JJ. Cuéntame qué reparación o reforma necesitas.';
+}
+function renderScopes(){
+ $('scopeChecks').replaceChildren();
+ const eligible=approvedSimpleJobs.filter(r=>selected.has(r.job));
+ $('approvedScopes').hidden=eligible.length===0;
+ for(const r of eligible){
+  const l=document.createElement('label'),c=document.createElement('input');
+  c.type='checkbox';c.checked=scopeConfirmed.has(r.job);
+  c.addEventListener('change',()=>{if(c.checked)scopeConfirmed.add(r.job);else scopeConfirmed.delete(r.job)});
+  l.append(c,' '+r.qualification);$('scopeChecks').append(l);
+ }
+}
+renderCategories();renderTasks();renderScopes();
+const conditionsNeedingVisit=new Set(['Grietas o desconchados','Humedad o moho','Desniveles o irregularidades','No lo sé']);
+$('surface').addEventListener('change',()=>{
+ $('conditionHint').textContent=conditionsNeedingVisit.has($('surface').value)
+  ?'Es necesaria una revisión técnica: las reparaciones previas, tratamientos y saneados no están incluidos en un precio base.'
+  :'Las condiciones y medidas declaradas se comprobarán antes de emitir un presupuesto definitivo.';
+});
+const clean=s=>String(s).replace(/[\u0000-\u001F\u007F]/g,' ').trim();
+$('form').addEventListener('submit',e=>{
+ e.preventDefault();
+ $('error').textContent='';
+ if(!selected.size){$('error').textContent='Selecciona al menos un trabajo.';return}
+ if(!$('form').reportValidity())return;
+ // Por ahora todas las tareas requieren valoración humana: no suponer unidades ni IVA.
+ const tasks=[...selected].map(clean);
+ const detail=clean($('details').value),town=clean($('town').value),condition=$('surface').value;
+ const visit=conditionsNeedingVisit.has(condition);
+ const calc=estimate(tasks.map(id=>({id,quantity:1})),catalog,21);
+ const estimateText=calc.status==='estimate'
+  ?'Importe orientativo sin IVA: '+(calc.base/100).toFixed(2)+' €; IVA: '+(calc.tax/100).toFixed(2)+' €; total: '+(calc.total/100).toFixed(2)+' €'
+  :'Precio, IVA y duración: pendientes de valoración técnica y tarifas autorizadas.';
+ const approvedQuotes=approvedSimpleJobs.filter(row=>selected.has(row.job)).map(row=>({
+  row,result:approvedSimpleQuote(row.job,{
+   surface:condition,scopeConfirmed:scopeConfirmed.has(row.job),
+   localAreaConfirmed:$('localArea').checked,extraWork:$('extraWork').checked
+  })
+ }));
+ const approvedSummary=approvedQuotes.map(({row,result})=>
+  result.status==='orientative_range'
+   ?row.label+': '+result.price.min+'–'+result.price.max+' € SIN IVA, materiales aparte (estimación sujeta a revisión).'
+   :row.label+': pendiente de valoración. '+result.reason);
+ const summary=[
+  'SOLICITUD · HOME REPAIR JJ','Trabajos:',...tasks.map(t=>'• '+t),
+  'Descripción y medidas: '+detail,
+  'Estado declarado: '+condition,
+  'Localidad: '+town,
+  'Materiales: '+($('own').checked?'Los aporta el cliente':'A determinar'),
+  'Retirada de escombros: '+($('waste').checked?'Solicitada':'No solicitada'),
+  estimateText,
+  ...approvedSummary,
+  visit?'Requiere visita técnica para valorar el estado y las reparaciones necesarias.':'Sujeto a confirmación de medidas y estado en visita técnica.',
+  'Esta solicitud no constituye presupuesto cerrado ni oferta contractual.'
+ ].join('\n');
+ $('out').textContent=summary;
+ $('pricingNotice').textContent=estimateText;
+ $('approvedList').replaceChildren();
+ $('approvedSection').hidden=approvedQuotes.length===0;
+ for(const {row,result} of approvedQuotes){
+  const card=document.createElement('article');card.className='notice';
+  const heading=document.createElement('strong');heading.textContent=row.label;
+  const price=document.createElement('p');price.textContent=result.status==='orientative_range'
+   ?row.min+'–'+row.max+' € SIN IVA · materiales aparte. Orientativo, pendiente de comprobación.'
+   :result.reason||'Requiere valoración individual.';
+  const scope=document.createElement('p');scope.className='muted';
+  scope.textContent='Incluye: '+row.includes+' No incluye: '+row.excludes;
+  card.append(heading,price,scope);$('approvedList').append(card);
+ }
+ const refs=referencesFor(tasks);
+ $('marketList').replaceChildren();
+ $('marketSection').hidden=refs.length===0;
+ for(const ref of refs){
+  const card=document.createElement('article');
+  card.className='notice';
+  const title=document.createElement('strong');title.textContent=ref.label;
+  const price=document.createElement('p');
+  price.textContent='Referencia de mercado condicionada al estado de la obra.';
+  const guidance=document.createElement('p');guidance.className='muted';
+  const quote=qty=>referenceQuote(ref.job,{quantity:qty,surface:condition,ownMaterials:$('own').checked});
+  if(['Pintar paredes','Colocar suelo'].includes(ref.job)){
+    const label=document.createElement('label');
+    label.textContent=ref.job==='Pintar paredes'?'Superficie real de pared a pintar (m²)':'Superficie real de suelo a instalar (m²)';
+    const input=document.createElement('input');input.type='number';input.min='0.01';input.max='500';input.step='0.01';
+    input.placeholder='Ej.: 12,5';input.setAttribute('aria-label',label.textContent);
+    const update=()=>{
+      const amount=input.value.trim()===''?null:Number(input.value);
+      const q=quote(amount);
+      guidance.textContent=q.status==='market_reference_only'
+        ?'Referencia proporcional para '+q.price.quantity+' m²: '+q.price.min.toFixed(2)+'–'+q.price.max.toFixed(2)+' €. NO es presupuesto cerrado; comprobar material e IVA.'
+        :q.reason||'Introduce la superficie realmente medida.';
+    };
+    input.addEventListener('input',update);
+    label.append(input);card.append(label);
+    update();
+  }else{
+    const q=quote(1);
+    guidance.textContent=q.status==='market_reference_only'
+      ?'Servicio de referencia: '+q.price.min.toFixed(2)+'–'+q.price.max.toFixed(2)+' €. Requiere comprobar alcance, material e IVA.'
+      :q.reason||'Pendiente de visita.';
+  }
+  const scope=document.createElement('p');scope.textContent=ref.scope;
+  const inc=document.createElement('p');inc.className='muted';inc.textContent=ref.includes;
+  const source=document.createElement('a');source.href=ref.url;source.target='_blank';source.rel='noopener noreferrer';
+  source.textContent='Fuente: '+ref.sourceName+' ('+ref.date+')';
+  card.append(title,price,guidance,scope,inc,source);
+  $('marketList').append(card);
+ }
+ $('mail').href='mailto:home.repair.jj30@gmail.com?subject='+encodeURIComponent('Solicitud de presupuesto Home Repair JJ')+'&body='+encodeURIComponent(summary);
+ $('wa').href='https://wa.me/34614064358?text='+encodeURIComponent(summary);
+ $('result').hidden=false;
+ $('result').scrollIntoView({behavior:'smooth',block:'start'});
+});
+$('edit').addEventListener('click',()=>{$('result').hidden=true;$('details').focus()});
+</script>
+</body></html>
