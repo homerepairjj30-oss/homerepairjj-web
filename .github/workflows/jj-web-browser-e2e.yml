@@ -17,16 +17,16 @@ permissions:
 jobs:
   navegador-movil:
     runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
+      - name: Confirmar Node dentro del contenedor
+        run: node --version
       - name: Instalar Playwright para pruebas
         run: |
           npm install --no-save --no-package-lock playwright@1.58.2
-          npx playwright install --with-deps chromium
       - name: Servir la vista previa y probar en Chromium móvil
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/jj-preview-server.log 2>&1 &
