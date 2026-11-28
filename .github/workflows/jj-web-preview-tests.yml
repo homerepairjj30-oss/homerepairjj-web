@@ -1,0 +1,38 @@
+name: Comprobar asistente JJ en rama de pruebas
+
+on:
+  push:
+    branches: [jj-asistente-preview]
+    paths:
+      - 'jj-preview.html'
+      - 'jj-estimate.mjs'
+      - 'jj-market-references.mjs'
+      - 'jj-public-reference-quote.mjs'
+      - 'jj-*.test.mjs'
+      - '.github/workflows/jj-web-preview-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests-estimador:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verificar sintaxis de cálculos
+        run: |
+          node --check jj-estimate.mjs
+          node --check jj-market-references.mjs
+          node --check jj-public-reference-quote.mjs
+      - name: Pruebas de estimador, referencias y privacidad
+        run: node --test jj-*.test.mjs
+      - name: Asegurar que no se publican tarifas privadas ni resultados de compilación
+        run: |
+          grep -q "rates:\[\]" jj-preview.html
+          test ! -e dist/index.html
+          echo 'Comprobación del asistente en rama de pruebas. Sin despliegue a producción.'
