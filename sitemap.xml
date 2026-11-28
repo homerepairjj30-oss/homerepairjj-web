@@ -1,2 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://homerepairjj.es/</loc></url></urlset>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://homerepairjj.es/</loc></url>
+  <url><loc>https://homerepairjj.es/asistente.html</loc></url>
+  <url><loc>https://homerepairjj.es/aviso-legal.html</loc></url>
+  <url><loc>https://homerepairjj.es/privacidad.html</loc></url>
+  <url><loc>https://homerepairjj.es/cookies.html</loc></url>
+  <url><loc>https://homerepairjj.es/accesibilidad.html</loc></url>
+  <url><loc>https://homerepairjj.es/contacto.html</loc></url>
+</urlset>
