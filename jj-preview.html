@@ -66,6 +66,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <h2>2. Revisa tu solicitud</h2>
 <p id="out"></p>
 <p class="notice" id="pricingNotice">Los precios y tiempos quedan pendientes hasta verificar las tarifas y condiciones de la obra. No se inventan importes.</p>
+<section id="marketSection" hidden aria-label="Referencias de precios de mercado"><h2>Referencias de mercado publicadas</h2><p class="muted">Estos rangos proceden de guías públicas de 2025–2026. No son tarifas de Home Repair JJ ni un presupuesto para tu obra. Cada fuente tiene un alcance distinto y puede incluir o excluir materiales e IVA. No se suman automáticamente.</p><div id="marketList"></div></section>
 <a class="action" id="mail" href="#">Abrir correo</a>
 <a class="action" id="wa" href="#" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
 <button type="button" id="edit">Modificar solicitud</button>
@@ -75,6 +76,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 </main>
 <script type="module">
 import {estimate} from './jj-estimate.mjs';
+import {referencesFor} from './jj-market-references.mjs';
 // Seguridad comercial: sin autorización expresa NO hay tarifas expuestas públicamente.
 const catalog={version:'pending-verification',rates:[]};
 const groups={
@@ -145,6 +147,22 @@ $('form').addEventListener('submit',e=>{
  ].join('\n');
  $('out').textContent=summary;
  $('pricingNotice').textContent=estimateText;
+ const refs=referencesFor(tasks);
+ $('marketList').replaceChildren();
+ $('marketSection').hidden=refs.length===0;
+ for(const ref of refs){
+  const card=document.createElement('article');
+  card.className='notice';
+  const title=document.createElement('strong');title.textContent=ref.label;
+  const price=document.createElement('p');
+  price.textContent='Rango publicado: '+ref.min+'–'+ref.max+' € por '+ref.unit+'.';
+  const scope=document.createElement('p');scope.textContent=ref.scope;
+  const inc=document.createElement('p');inc.className='muted';inc.textContent=ref.includes;
+  const source=document.createElement('a');source.href=ref.url;source.target='_blank';source.rel='noopener noreferrer';
+  source.textContent='Fuente: '+ref.sourceName+' ('+ref.date+')';
+  card.append(title,price,scope,inc,source);
+  $('marketList').append(card);
+ }
  $('mail').href='mailto:home.repair.jj30@gmail.com?subject='+encodeURIComponent('Solicitud de presupuesto Home Repair JJ')+'&body='+encodeURIComponent(summary);
  $('wa').href='https://wa.me/34614064358?text='+encodeURIComponent(summary);
  $('result').hidden=false;
