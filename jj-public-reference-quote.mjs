@@ -27,7 +27,7 @@ export function referenceQuote(job,{quantity=null,surface=null,ownMaterials=fals
   const policy=quantities[job];
   if(policy){
     if(typeof quantity!=='number' || !Number.isFinite(quantity) ||
-       quantity<=0 || quantity>policy.max || Math.round(quantity*100)!==quantity*100) {
+       quantity<=0 || quantity>policy.max || Math.abs(Math.round(quantity*100)-quantity*100)>1e-7) {
       return {status:'requires_quantity',job,price:null,sourceUrl:match.url,
         reason:'Introduce los m² realmente medidos, positivos y con hasta dos decimales.'};
     }
