@@ -156,7 +156,7 @@ $('form').addEventListener('submit',e=>{
   card.className='notice';
   const title=document.createElement('strong');title.textContent=ref.label;
   const price=document.createElement('p');
-  price.textContent='Referencia publicada: '+ref.min+'–'+ref.max+' € por '+ref.unit+'.';
+  price.textContent='Referencia de mercado condicionada al estado de la obra.';
   const guidance=document.createElement('p');guidance.className='muted';
   const quote=qty=>referenceQuote(ref.job,{quantity:qty,surface:condition,ownMaterials:$('own').checked});
   if(['Pintar paredes','Colocar suelo'].includes(ref.job)){
