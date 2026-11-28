@@ -66,7 +66,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <h2>2. Revisa tu solicitud</h2>
 <p id="out"></p>
 <p class="notice" id="pricingNotice">Los precios y tiempos quedan pendientes hasta verificar las tarifas y condiciones de la obra. No se inventan importes.</p>
-<section id="marketSection" hidden aria-label="Referencias de precios de mercado"><h2>Referencias de mercado publicadas</h2><p class="muted">Estos rangos proceden de guías públicas de 2025–2026. No son tarifas de Home Repair JJ ni un presupuesto para tu obra. Cada fuente tiene un alcance distinto y puede incluir o excluir materiales e IVA. No se suman automáticamente.</p><div id="marketList"></div></section>
+<section id="marketSection" hidden aria-label="Referencias de precios de mercado"><h2>Referencias de mercado publicadas</h2><p class="muted">Estos rangos proceden de guías públicas de 2025–2026. No son tarifas de Home Repair JJ ni un presupuesto para tu obra. Cada fuente tiene un alcance distinto y puede incluir o excluir materiales e IVA. No se suman automáticamente.</p><div id="marketList"></div><p class="muted">Los cálculos por m² requieren superficies medidas de verdad. No se suman trabajos diferentes ni se añade IVA cuando las fuentes no indican las mismas condiciones.</p></section>
 <a class="action" id="mail" href="#">Abrir correo</a>
 <a class="action" id="wa" href="#" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
 <button type="button" id="edit">Modificar solicitud</button>
@@ -77,6 +77,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <script type="module">
 import {estimate} from './jj-estimate.mjs';
 import {referencesFor} from './jj-market-references.mjs';
+import {referenceQuote} from './jj-public-reference-quote.mjs';
 // Seguridad comercial: sin autorización expresa NO hay tarifas expuestas públicamente.
 const catalog={version:'pending-verification',rates:[]};
 const groups={
@@ -155,12 +156,35 @@ $('form').addEventListener('submit',e=>{
   card.className='notice';
   const title=document.createElement('strong');title.textContent=ref.label;
   const price=document.createElement('p');
-  price.textContent='Rango publicado: '+ref.min+'–'+ref.max+' € por '+ref.unit+'.';
+  price.textContent='Referencia publicada: '+ref.min+'–'+ref.max+' € por '+ref.unit+'.';
+  const guidance=document.createElement('p');guidance.className='muted';
+  const quote=qty=>referenceQuote(ref.job,{quantity:qty,surface:condition,ownMaterials:$('own').checked});
+  if(['Pintar paredes','Colocar suelo'].includes(ref.job)){
+    const label=document.createElement('label');
+    label.textContent=ref.job==='Pintar paredes'?'Superficie real de pared a pintar (m²)':'Superficie real de suelo a instalar (m²)';
+    const input=document.createElement('input');input.type='number';input.min='0.01';input.max='500';input.step='0.01';
+    input.placeholder='Ej.: 12,5';input.setAttribute('aria-label',label.textContent);
+    const update=()=>{
+      const amount=input.value.trim()===''?null:Number(input.value);
+      const q=quote(amount);
+      guidance.textContent=q.status==='market_reference_only'
+        ?'Referencia proporcional para '+q.price.quantity+' m²: '+q.price.min.toFixed(2)+'–'+q.price.max.toFixed(2)+' €. NO es presupuesto cerrado; comprobar material e IVA.'
+        :q.reason||'Introduce la superficie realmente medida.';
+    };
+    input.addEventListener('input',update);
+    label.append(input);card.append(label);
+    update();
+  }else{
+    const q=quote(1);
+    guidance.textContent=q.status==='market_reference_only'
+      ?'Servicio de referencia: '+q.price.min.toFixed(2)+'–'+q.price.max.toFixed(2)+' €. Requiere comprobar alcance, material e IVA.'
+      :q.reason||'Pendiente de visita.';
+  }
   const scope=document.createElement('p');scope.textContent=ref.scope;
   const inc=document.createElement('p');inc.className='muted';inc.textContent=ref.includes;
   const source=document.createElement('a');source.href=ref.url;source.target='_blank';source.rel='noopener noreferrer';
   source.textContent='Fuente: '+ref.sourceName+' ('+ref.date+')';
-  card.append(title,price,scope,inc,source);
+  card.append(title,price,guidance,scope,inc,source);
   $('marketList').append(card);
  }
  $('mail').href='mailto:home.repair.jj30@gmail.com?subject='+encodeURIComponent('Solicitud de presupuesto Home Repair JJ')+'&body='+encodeURIComponent(summary);
