@@ -35,6 +35,9 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <div id="choices" aria-label="Filtrar trabajos por categoría"></div>
 <form id="form">
 <fieldset><legend>Trabajos solicitados (puedes elegir varios)</legend><div id="tasks"></div></fieldset>
+<fieldset id="approvedScopes" hidden><legend>Para valorar trabajos sencillos</legend>
+<p class="muted">Si se trata de una sustitución o reparación sencilla, confirma lo que se indica. No marques la casilla si tienes dudas o hay una complicación.</p>
+<div id="scopeChecks"></div></fieldset>
 <label for="details">¿Qué necesitas exactamente? Indica medidas y cantidades</label>
 <textarea id="details" rows="4" required maxlength="1800" placeholder="Ejemplo: cambiar un grifo y pintar el techo de una habitación de 12 m². Indica superficies reales; los m² de vivienda no equivalen a m² de pared."></textarea>
 <label for="surface">Estado de las superficies o instalación</label>
@@ -53,6 +56,8 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 </fieldset>
 <label for="town">Localidad donde se haría el trabajo</label>
 <input id="town" required maxlength="100" autocomplete="address-level2" placeholder="Ej.: Tarragona">
+<label><input type="checkbox" id="localArea">Confirmo que está en Tarragona o alrededores (aproximadamente 30 km) y que se trata de una visita ordinaria, sin urgencia.</label>
+<label><input type="checkbox" id="extraWork">Puede requerir obra adicional, avería oculta, dificultad especial o trabajos previos.</label>
 <p class="muted" id="conditionHint" aria-live="polite">Si hay humedad, grietas o irregularidades, habrá que valorar los trabajos de preparación después de una visita.</p>
 <fieldset>
 <legend>Antes de continuar</legend>
@@ -66,6 +71,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <h2>2. Revisa tu solicitud</h2>
 <p id="out"></p>
 <p class="notice" id="pricingNotice">Los precios y tiempos quedan pendientes hasta verificar las tarifas y condiciones de la obra. No se inventan importes.</p>
+<section id="approvedSection" hidden aria-label="Precios orientativos propios Home Repair JJ"><h2>Orientación Home Repair JJ</h2><p class="muted">Los siguientes rangos se aplican exclusivamente a los trabajos sencillos confirmados. Son importes SIN IVA, sin suministro de materiales, no vinculantes y sujetos a revisión. No se suman automáticamente porque una visita puede agrupar varios trabajos.</p><div id="approvedList"></div></section>
 <section id="marketSection" hidden aria-label="Referencias de precios de mercado"><h2>Referencias de mercado publicadas</h2><p class="muted">Estos rangos proceden de guías públicas de 2025–2026. No son tarifas de Home Repair JJ ni un presupuesto para tu obra. Cada fuente tiene un alcance distinto y puede incluir o excluir materiales e IVA. No se suman automáticamente.</p><div id="marketList"></div><p class="muted">Los cálculos por m² requieren superficies medidas de verdad. No se suman trabajos diferentes ni se añade IVA cuando las fuentes no indican las mismas condiciones.</p></section>
 <a class="action" id="mail" href="#">Abrir correo</a>
 <a class="action" id="wa" href="#" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
@@ -78,6 +84,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 import {estimate} from './jj-estimate.mjs';
 import {referencesFor} from './jj-market-references.mjs';
 import {referenceQuote} from './jj-public-reference-quote.mjs';
+import {approvedSimpleJobs,approvedSimpleQuote} from './jj-approved-simple-prices.mjs';
 // Seguridad comercial: sin autorización expresa NO hay tarifas expuestas públicamente.
 const catalog={version:'pending-verification',rates:[]};
 const groups={
@@ -91,6 +98,7 @@ const groups={
 const $=id=>document.getElementById(id);
 const allJobs=[...new Set(Object.values(groups).flat())];
 const selected=new Set();
+const scopeConfirmed=new Set();
 let visible='Todos';
 function renderCategories(){
  $('choices').replaceChildren();
@@ -107,14 +115,25 @@ function renderTasks(){
  for(const name of names){
   const label=document.createElement('label'),c=document.createElement('input');
   c.type='checkbox';c.value=name;c.checked=selected.has(name);
-  c.addEventListener('change',()=>{if(c.checked)selected.add(name);else selected.delete(name)});
+  c.addEventListener('change',()=>{if(c.checked)selected.add(name);else {selected.delete(name);scopeConfirmed.delete(name)}renderScopes()});
   label.append(c,' '+name);$('tasks').append(label);
  }
  $('chat').textContent=selected.size
   ?'Has seleccionado '+selected.size+' trabajo(s). Puedes añadir otros de distintas categorías.'
   :'¡Hola! Soy JJ. Cuéntame qué reparación o reforma necesitas.';
 }
-renderCategories();renderTasks();
+function renderScopes(){
+ $('scopeChecks').replaceChildren();
+ const eligible=approvedSimpleJobs.filter(r=>selected.has(r.job));
+ $('approvedScopes').hidden=eligible.length===0;
+ for(const r of eligible){
+  const l=document.createElement('label'),c=document.createElement('input');
+  c.type='checkbox';c.checked=scopeConfirmed.has(r.job);
+  c.addEventListener('change',()=>{if(c.checked)scopeConfirmed.add(r.job);else scopeConfirmed.delete(r.job)});
+  l.append(c,' '+r.qualification);$('scopeChecks').append(l);
+ }
+}
+renderCategories();renderTasks();renderScopes();
 const conditionsNeedingVisit=new Set(['Grietas o desconchados','Humedad o moho','Desniveles o irregularidades','No lo sé']);
 $('surface').addEventListener('change',()=>{
  $('conditionHint').textContent=conditionsNeedingVisit.has($('surface').value)
@@ -135,6 +154,16 @@ $('form').addEventListener('submit',e=>{
  const estimateText=calc.status==='estimate'
   ?'Importe orientativo sin IVA: '+(calc.base/100).toFixed(2)+' €; IVA: '+(calc.tax/100).toFixed(2)+' €; total: '+(calc.total/100).toFixed(2)+' €'
   :'Precio, IVA y duración: pendientes de valoración técnica y tarifas autorizadas.';
+ const approvedQuotes=approvedSimpleJobs.filter(row=>selected.has(row.job)).map(row=>({
+  row,result:approvedSimpleQuote(row.job,{
+   surface:condition,scopeConfirmed:scopeConfirmed.has(row.job),
+   localAreaConfirmed:$('localArea').checked,extraWork:$('extraWork').checked
+  })
+ }));
+ const approvedSummary=approvedQuotes.map(({row,result})=>
+  result.status==='orientative_range'
+   ?row.label+': '+result.price.min+'–'+result.price.max+' € SIN IVA, materiales aparte (estimación sujeta a revisión).'
+   :row.label+': pendiente de valoración. '+result.reason);
  const summary=[
   'SOLICITUD · HOME REPAIR JJ','Trabajos:',...tasks.map(t=>'• '+t),
   'Descripción y medidas: '+detail,
@@ -143,11 +172,24 @@ $('form').addEventListener('submit',e=>{
   'Materiales: '+($('own').checked?'Los aporta el cliente':'A determinar'),
   'Retirada de escombros: '+($('waste').checked?'Solicitada':'No solicitada'),
   estimateText,
+  ...approvedSummary,
   visit?'Requiere visita técnica para valorar el estado y las reparaciones necesarias.':'Sujeto a confirmación de medidas y estado en visita técnica.',
   'Esta solicitud no constituye presupuesto cerrado ni oferta contractual.'
  ].join('\n');
  $('out').textContent=summary;
  $('pricingNotice').textContent=estimateText;
+ $('approvedList').replaceChildren();
+ $('approvedSection').hidden=approvedQuotes.length===0;
+ for(const {row,result} of approvedQuotes){
+  const card=document.createElement('article');card.className='notice';
+  const heading=document.createElement('strong');heading.textContent=row.label;
+  const price=document.createElement('p');price.textContent=result.status==='orientative_range'
+   ?row.min+'–'+row.max+' € SIN IVA · materiales aparte. Orientativo, pendiente de comprobación.'
+   :result.reason||'Requiere valoración individual.';
+  const scope=document.createElement('p');scope.className='muted';
+  scope.textContent='Incluye: '+row.includes+' No incluye: '+row.excludes;
+  card.append(heading,price,scope);$('approvedList').append(card);
+ }
  const refs=referencesFor(tasks);
  $('marketList').replaceChildren();
  $('marketSection').hidden=refs.length===0;
