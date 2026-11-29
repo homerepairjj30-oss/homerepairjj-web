@@ -124,6 +124,7 @@ const allJobs=[...new Set(Object.values(groups).flat())];
 const selected=new Set();
 const scopeConfirmed=new Set();
 let visible='Todos';
+let requestId=null;
 function renderCategories(){
  $('choices').replaceChildren();
  for(const cat of ['Todos',...Object.keys(groups)]){
@@ -256,6 +257,7 @@ $('form').addEventListener('submit',e=>{
   card.append(title,price,guidance,scope,inc,source);
   $('marketList').append(card);
  }
+ requestId=null;
  $('personalRequest').open=false;
  $('contactError').textContent='';
  $('result').hidden=false;
@@ -265,7 +267,8 @@ $('contactForm').addEventListener('submit',e=>{
  e.preventDefault();
  $('contactError').textContent='';
  if($('result').hidden || !$('contactForm').reportValidity())return;
- const result=personalRequestLinks({summary:$('out').textContent,name:$('customerName').value,phone:$('customerPhone').value,email:$('customerEmail').value,consent:$('contactConsent').checked});
+ if(!requestId){if(!globalThis.crypto?.randomUUID){$('contactError').textContent='No se pudo preparar una referencia segura. Usa Contacto.';return;}requestId=crypto.randomUUID();}
+ const result=personalRequestLinks({requestId,summary:$('out').textContent,name:$('customerName').value,phone:$('customerPhone').value,email:$('customerEmail').value,consent:$('contactConsent').checked});
  if(!result.ok){$('contactError').textContent=result.error;return;}
  if(e.submitter?.value==='wa')window.open(result.whatsapp,'_blank','noopener,noreferrer');
  else window.location.href=result.mail;
