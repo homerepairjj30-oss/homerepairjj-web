@@ -23,6 +23,7 @@ input[type=checkbox]{width:auto;flex:none;accent-color:var(--olive);margin-top:5
 #result .action{display:inline-block}#edit{background:#e5e8dc;color:#263728}
 footer{border-top:1px solid var(--line);margin-top:24px;padding-top:14px;font-size:13px;color:#586257}
 a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
+#choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:9px}.category{margin:0;min-height:86px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;font-weight:650;font-size:14px}.category svg{width:28px;height:28px}.category[aria-pressed=true]{background:#495c40;color:white}#taskField[hidden]{display:none}#selectedSummary{font-size:14px;color:#495c40;font-weight:600;overflow-wrap:anywhere}
 </style>
 </head><body><main>
 <header>
@@ -35,7 +36,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <h2>1. Selecciona los trabajos</h2>
 <div id="choices" aria-label="Filtrar trabajos por categoría"></div>
 <form id="form">
-<fieldset><legend>Trabajos solicitados (puedes elegir varios)</legend><div id="tasks"></div></fieldset>
+<p id="selectedSummary" aria-live="polite"></p><fieldset id="taskField" hidden><legend>Trabajos solicitados (puedes elegir varios)</legend><div id="tasks"></div></fieldset>
 <fieldset id="approvedScopes" hidden><legend>Para valorar trabajos sencillos</legend>
 <p class="muted">Si se trata de una sustitución o reparación sencilla, confirma lo que se indica. No marques la casilla si tienes dudas o hay una complicación.</p>
 <div id="scopeChecks"></div></fieldset>
@@ -101,29 +102,48 @@ const groups={
  'Electricidad':['Iluminación','Enchufes','Instalación eléctrica'],
  'Pintura y pladur':['Pintar paredes','Pintar techos','Pladur'],
  'Parquet y suelos':['Colocar suelo','Rodapiés','Retirar suelo'],
- 'Otros trabajos':['Aire acondicionado','Puertas','Ventanas','Otro']
+ 'Cocina':['Montaje de muebles de cocina','Grifería','Alicatado de cocina','Reforma de cocina'],
+ 'Climatización':['Aire acondicionado','Mantenimiento de aire acondicionado'],
+ 'Puertas y muebles':['Puertas','Montaje de muebles'],
+ 'Ventanas y persianas':['Ventanas','Persianas'],
+ 'Otros trabajos':['Otro']
 };
 const $=id=>document.getElementById(id);
 const allJobs=[...new Set(Object.values(groups).flat())];
 const selected=new Set();
 const scopeConfirmed=new Set();
-let visible='Todos';
+let visible=null;
+const categoryIcons={
+ 'Todos':'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+ 'Baño':'<path d="M3 12h18v3a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5v-3Zm2 0V6a3 3 0 0 1 6 0M6 20v2m12-2v2"/>',
+ 'Cocina':'<path d="M3 8h18v12H3zM3 12h18M12 12v8M7 16h1m8 0h1M7 5h10"/>',
+ 'Fontanería':'<path d="M8 3C6 6 2 10 2 14a6 6 0 0 0 12 0c0-4-4-8-6-11ZM18 5c-1.5 2-4 5-4 8a4 4 0 0 0 8 0c0-3-2.5-6-4-8Z"/>',
+ 'Electricidad':'<path d="M13 2 5 14h6l-1 8 9-13h-6z"/>',
+ 'Pintura y pladur':'<rect x="3" y="3" width="13" height="6" rx="2"/><path d="M16 6h3v6h-7v3"/><rect x="10" y="15" width="4" height="7" rx="1"/>',
+ 'Parquet y suelos':'<path d="m3 8 9-5 9 5-9 5-9-5Zm0 4 9 5 9-5M3 16l9 5 9-5"/>',
+ 'Climatización':'<rect x="3" y="4" width="18" height="9" rx="2"/><path d="M7 10h10M6 16c0 3 3 2 3 5m3-5c0 3 3 2 3 5m3-5c0 2 2 2 2 4"/>',
+ 'Puertas y muebles':'<path d="M4 21h16M6 21V3h12v18M6 3l9 3v15M12 12h.1"/>',
+ 'Ventanas y persianas':'<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 7h18M3 11h18M3 15h18M12 15v6"/>',
+ 'Otros trabajos':'<path d="m15 12-8.5 8.5a2.1 2.1 0 0 1-3-3L12 9M10 7l5-5 7 7-5 5-7-7Z"/>'
+};
 function renderCategories(){
  $('choices').replaceChildren();
- for(const cat of ['Todos',...Object.keys(groups)]){
+ for(const cat of [...Object.keys(groups),'Todos']){
   const b=document.createElement('button');b.type='button';b.className='category';
-  b.textContent=cat;b.setAttribute('aria-pressed',String(cat===visible));
+  b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+categoryIcons[cat]+'</svg>';const label=document.createElement('span');label.textContent=cat;b.append(label);b.setAttribute('aria-pressed',String(cat===visible));
   b.addEventListener('click',()=>{visible=cat;renderCategories();renderTasks()});
   $('choices').append(b);
  }
 }
 function renderTasks(){
  $('tasks').replaceChildren();
- const names=visible==='Todos'?allJobs:groups[visible];
+ const names=visible===null?[]:visible==='Todos'?allJobs:groups[visible];
+ $('taskField').hidden=visible===null;
+ $('selectedSummary').textContent=selected.size?'Seleccionados: '+[...selected].join(', '):'Elige una categoría para comenzar.';
  for(const name of names){
   const label=document.createElement('label'),c=document.createElement('input');
   c.type='checkbox';c.value=name;c.checked=selected.has(name);
-  c.addEventListener('change',()=>{if(c.checked)selected.add(name);else {selected.delete(name);scopeConfirmed.delete(name)}renderScopes()});
+  c.addEventListener('change',()=>{if(c.checked)selected.add(name);else {selected.delete(name);scopeConfirmed.delete(name)}renderScopes();$('selectedSummary').textContent=selected.size?'Seleccionados: '+[...selected].join(', '):'Selecciona los trabajos que necesites.'});
   label.append(c,' '+name);$('tasks').append(label);
  }
  $('chat').textContent=selected.size
