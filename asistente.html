@@ -88,6 +88,8 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <p id="contactError" role="alert"></p>
 <button type="submit" value="mail">Preparar correo</button>
 <button type="submit" value="wa">Preparar WhatsApp</button>
+<p id="automaticNotice" hidden>Si eliges enviar directamente, tus datos serán tratados por Home Repair JJ para responder a tu solicitud y se utilizará Cloudflare Turnstile para verificar el envío. <a href="privacidad.html">Privacidad</a>.</p>
+<div id="automaticChallenge"></div><button type="button" id="automaticSend" hidden>Enviar solicitud directamente</button><p id="automaticStatus" role="status" aria-live="polite"></p>
 <p class="muted">No se guarda en un servidor ni se envía automáticamente. Revisa el mensaje y confirma su envío en la aplicación elegida.</p>
 </form>
 </details>
@@ -105,6 +107,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 </nav>
 <script type="module">
 import {personalRequestLinks} from './jj-personal-request.mjs';
+import {connectAutomaticDelivery} from './jj-auto-ui.mjs';
 import {estimate} from './jj-estimate.mjs';
 import {referencesFor} from './jj-market-references.mjs';
 import {referenceQuote} from './jj-public-reference-quote.mjs';
@@ -125,6 +128,7 @@ const selected=new Set();
 const scopeConfirmed=new Set();
 let visible='Todos';
 let requestId=null;
+let automaticSnapshot=null;
 function renderCategories(){
  $('choices').replaceChildren();
  for(const cat of ['Todos',...Object.keys(groups)]){
@@ -258,6 +262,7 @@ $('form').addEventListener('submit',e=>{
   $('marketList').append(card);
  }
  requestId=null;
+ automaticSnapshot={jobs:tasks.map(job=>({job,answers:[]})),notes:detail,town,condition,materials:$('own').checked?'Los aporta el cliente':'A determinar',waste:$('waste').checked?'Solicitada':'No solicitada'};
  $('personalRequest').open=false;
  $('contactError').textContent='';
  $('result').hidden=false;
@@ -273,6 +278,11 @@ $('contactForm').addEventListener('submit',e=>{
  if(e.submitter?.value==='wa')window.open(result.whatsapp,'_blank','noopener,noreferrer');
  else window.location.href=result.mail;
 });
+connectAutomaticDelivery({button:$('automaticSend'),notice:$('automaticNotice'),container:$('automaticChallenge'),status:$('automaticStatus'),getPayload:()=>{
+ if($('result').hidden||!automaticSnapshot||!$('contactForm').reportValidity())return null;
+ if(!requestId){if(!globalThis.crypto?.randomUUID)return null;requestId=crypto.randomUUID();}
+ return {...automaticSnapshot,requestId,name:$('customerName').value,phone:$('customerPhone').value,email:$('customerEmail').value,consent:$('contactConsent').checked};
+}});
 $('edit').addEventListener('click',()=>{$('result').hidden=true;$('details').focus()});
 </script>
 </body></html>
