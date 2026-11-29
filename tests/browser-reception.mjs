@@ -35,6 +35,7 @@ try{
   await page.locator('#automaticSend').click();
   await page.waitForFunction(()=>document.querySelector('#automaticStatus').textContent.includes('No se ha confirmado'));
   assert.equal(sent.length,1);
+  assert.ok((await page.locator('#automaticStatus').innerText()).includes(sent[0].requestId));
   assert.equal(await page.locator('#customerName').inputValue(),'Cliente ficticio');
   await page.locator('#automaticSend').click();
   await page.waitForFunction(()=>document.querySelector('#automaticStatus').textContent.includes('Solicitud recibida'));

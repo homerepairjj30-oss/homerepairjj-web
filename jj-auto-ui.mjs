@@ -25,8 +25,8 @@ export function connectAutomaticDelivery({button,notice,container,status,getPayl
     controller=createFormController({endpoint:config.endpoint,challenge:adapter.run,resetChallenge:adapter.reset});
    }
    const result=await controller.submit(payload);
-   status.textContent=result.ok?'Solicitud recibida. Referencia: '+result.id:'No se ha confirmado la recepción. Conserva la referencia y usa correo o WhatsApp si lo necesitas.';
-  }catch{status.textContent='No se ha confirmado la recepción. Puedes utilizar correo o WhatsApp.';}
+   status.textContent=result.ok?'Solicitud recibida. Referencia: '+result.id:result.error==='reference_conflict'?'La referencia '+payload.requestId+' ya existe. No se ha confirmado este envío; contacta por correo o WhatsApp indicando esa referencia.':result.error==='temporarily_unavailable'?'El envío directo está temporalmente ocupado. Referencia: '+payload.requestId+'. Puedes utilizar correo o WhatsApp.':'No se ha confirmado la recepción. Referencia: '+payload.requestId+'. Conserva la referencia y usa correo o WhatsApp si lo necesitas.';
+  }catch{status.textContent='No se ha confirmado la recepción. Referencia: '+payload.requestId+'. Puedes utilizar correo o WhatsApp.';}
   finally{busy=false;button.disabled=false;}
  });
 }
