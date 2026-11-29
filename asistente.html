@@ -25,6 +25,7 @@ footer{border-top:1px solid var(--line);margin-top:24px;padding-top:14px;font-si
 a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 #choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:9px}.category{margin:0;min-height:86px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;font-weight:650;font-size:14px}.category svg{width:28px;height:28px}.category[aria-pressed=true]{background:#495c40;color:white}#taskField[hidden]{display:none}#selectedSummary{font-size:14px;color:#495c40;font-weight:600;overflow-wrap:anywhere}
 #jobQuestions[hidden]{display:none}.question-card{border:1px solid #d6d9ce;border-radius:12px;padding:12px;margin:12px 0}.question-card label{display:block;margin:10px 0;font-weight:500}.question-card input,.question-card select{display:block;margin-top:5px}.question-card legend{color:#495c40;font-weight:700}
+.quote-summary{border:1px solid #d6d9ce;border-radius:14px;padding:16px;background:#faf9f5}.quote-summary h3{margin:0 0 4px;color:#495c40}.quote-item{border-top:1px solid #d6d9ce;padding:13px 0;display:grid;gap:4px}.quote-item strong{overflow-wrap:anywhere}.quote-price{color:#495c40;font-weight:700}.quote-total{display:grid;gap:6px;border-top:2px solid #495c40;padding-top:14px}.quote-total span{font-size:1.2rem;font-weight:750;color:#495c40}.quote-details{margin:15px 0}.quote-details summary{cursor:pointer;font-weight:600}.quote-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}.quote-actions .action{text-align:center;margin:0}.quote-summary small{display:block}.quote-item ul{padding-left:20px;margin:4px 0;font-size:14px;color:#596157}
 </style>
 </head><body><main>
 <header>
@@ -72,13 +73,11 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 </form>
 <section id="result" hidden aria-live="polite">
 <h2>2. Revisa tu solicitud</h2>
-<p id="out"></p>
+<div class="quote-summary"><h3>Tu solicitud de presupuesto</h3><p id="quoteLocation" class="muted"></p><div id="quoteItems"></div><div class="quote-total"><strong>Total de la obra</strong><span id="quoteTotal">Pendiente de valoración</span><small id="quoteTime">Duración: pendiente de valoración</small><small>Materiales e IVA definitivo: por confirmar.</small></div></div><details class="quote-details"><summary>Ver el mensaje completo que enviarás</summary><p id="out"></p></details>
 <p class="notice" id="pricingNotice">Los precios y tiempos quedan pendientes hasta verificar las tarifas y condiciones de la obra. No se inventan importes.</p>
 <section id="approvedSection" hidden aria-label="Precios orientativos propios Home Repair JJ"><h2>Orientación Home Repair JJ</h2><p class="muted">Los siguientes rangos se aplican exclusivamente a los trabajos sencillos confirmados. Son importes SIN IVA, sin suministro de materiales, no vinculantes y sujetos a revisión. No se suman automáticamente porque una visita puede agrupar varios trabajos.</p><div id="approvedList"></div></section>
 <section id="marketSection" hidden aria-label="Referencias de precios de mercado"><h2>Referencias de mercado publicadas</h2><p class="muted">Estos rangos proceden de guías públicas de 2025–2026. No son tarifas de Home Repair JJ ni un presupuesto para tu obra. Cada fuente tiene un alcance distinto y puede incluir o excluir materiales e IVA. No se suman automáticamente.</p><div id="marketList"></div><p class="muted">Los cálculos por m² requieren superficies medidas de verdad. No se suman trabajos diferentes ni se añade IVA cuando las fuentes no indican las mismas condiciones.</p></section>
-<a class="action" id="mail" href="#">Abrir correo</a>
-<a class="action" id="wa" href="#" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
-<button type="button" id="edit">Modificar solicitud</button>
+<h3>Solicita tu presupuesto definitivo</h3><div class="quote-actions"><a class="action" id="wa" href="#" target="_blank" rel="noopener noreferrer">Contactar por WhatsApp</a><a class="action" id="mail" href="#">Contactar por correo</a></div><button type="button" id="edit">Modificar solicitud</button>
 <p class="muted">Al pulsar correo o WhatsApp se abrirá esa aplicación con el mensaje preparado; <strong>tú tendrás que confirmar el envío</strong>. No se envía automáticamente.</p>
 </section>
 <footer>Servicio de orientación sin conexión a la aplicación privada. No almacena solicitudes en servidores ni recoge fotos. Los cálculos solo mostrarán importes cuando existan tarifas públicas expresamente aprobadas. <a href="./aviso-legal.html">Aviso legal</a> · <a href="./privacidad.html">Privacidad</a></footer>
@@ -254,10 +253,32 @@ $('form').addEventListener('submit',e=>{
   'Retirada de escombros: '+($('waste').checked?'Solicitada':'No solicitada'),
   estimateText,
   ...approvedSummary,
+  'Duración: pendiente de confirmación. IVA aplicable y materiales por determinar.',
   visit?'Requiere visita técnica para valorar el estado y las reparaciones necesarias.':'Sujeto a confirmación de medidas y estado en visita técnica.',
   'Esta solicitud no constituye presupuesto cerrado ni oferta contractual.'
  ].join('\n');
  $('out').textContent=summary;
+ $('quoteLocation').textContent='Localidad: '+town+' · '+tasks.length+' trabajo(s)';
+ $('quoteItems').replaceChildren();
+ for(const job of tasks){
+  const card=document.createElement('article');card.className='quote-item';
+  const heading=document.createElement('strong');heading.textContent=job;card.append(heading);
+  const saved=answers.get(job)||{};
+  const fields=(jobQuestions[job]||[]).filter(([key])=>String(saved[key]||'').trim());
+  if(fields.length){const list=document.createElement('ul');for(const [key,prompt] of fields){const li=document.createElement('li');li.textContent=prompt+': '+clean(saved[key]);list.append(li)}card.append(list)}
+  const match=approvedQuotes.find(q=>q.row.job===job);
+  const price=document.createElement('span');price.className='quote-price';
+  if(match?.result.status==='orientative_range'){
+   const {min,max}=match.result.price;price.textContent=euro(min)+' – '+euro(max)+' sin IVA';
+   const tax=document.createElement('small');const [lo,hi]=rangeWithVat(min,max,21);tax.textContent='Ejemplo con IVA 21%: '+euro(lo)+' – '+euro(hi)+' · materiales aparte';
+   card.append(price,tax);
+  }else{price.textContent='Pendiente de valoración';card.append(price)}
+  const time=document.createElement('small');time.textContent='Duración: pendiente de confirmar';card.append(time);
+  $('quoteItems').append(card);
+ }
+ const only=tasks.length===1&&approvedQuotes.length===1&&approvedQuotes[0].result.status==='orientative_range'?approvedQuotes[0].result.price:null;
+ $('quoteTotal').textContent=only?euro(only.min)+' – '+euro(only.max)+' sin IVA, orientativo':'Pendiente de valoración conjunta';
+ $('quoteTime').textContent='Duración: pendiente de valoración';
  $('pricingNotice').textContent=estimateText;
  $('approvedList').replaceChildren();
  $('approvedSection').hidden=approvedQuotes.length===0;
