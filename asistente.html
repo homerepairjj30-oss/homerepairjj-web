@@ -152,6 +152,17 @@ function approvedScopeMatches(job){
  if(job==='Fugas'&&saved.acceso&&saved.acceso!=='Sí')return false;
  return scopeConfirmed.has(job);
 }
+function formatWorkDuration(minutes){
+ if(!Number.isFinite(minutes)||minutes<=0)return 'Pendiente de valoración';
+ const hours=minutes/60;
+ const fmt=n=>n.toLocaleString('es-ES',{maximumFractionDigits:2});
+ if(hours<1)return fmt(minutes)+' min';
+ if(hours<8)return fmt(hours)+' '+(hours===1?'hora':'horas');
+ const days=hours/8;
+ if(Number.isInteger(days))return days+' '+(days===1?'día':'días');
+ if(days%1===0.5)return Math.floor(days)+' '+(days<2?'día':'días')+' y medio';
+ return fmt(days)+' días de trabajo';
+}
 function rangeWithVat(min,max,vat){
  return [Math.round(min*(100+vat))/100,Math.round(max*(100+vat))/100];
 }
@@ -253,7 +264,7 @@ $('form').addEventListener('submit',e=>{
   'Retirada de escombros: '+($('waste').checked?'Solicitada':'No solicitada'),
   estimateText,
   ...approvedSummary,
-  'Duración: pendiente de confirmación. IVA aplicable y materiales por determinar.',
+  'Duración orientativa: '+formatWorkDuration(calc.status==='estimate'?calc.workMinutes:null)+'. IVA aplicable y materiales por determinar.',
   visit?'Requiere visita técnica para valorar el estado y las reparaciones necesarias.':'Sujeto a confirmación de medidas y estado en visita técnica.',
   'Esta solicitud no constituye presupuesto cerrado ni oferta contractual.'
  ].join('\n');
@@ -273,12 +284,12 @@ $('form').addEventListener('submit',e=>{
    const tax=document.createElement('small');const [lo,hi]=rangeWithVat(min,max,21);tax.textContent='Ejemplo con IVA 21%: '+euro(lo)+' – '+euro(hi)+' · materiales aparte';
    card.append(price,tax);
   }else{price.textContent='Pendiente de valoración';card.append(price)}
-  const time=document.createElement('small');time.textContent='Duración: pendiente de confirmar';card.append(time);
+  const time=document.createElement('small');time.textContent='Duración orientativa: '+formatWorkDuration(calc.items?.find(i=>i.id===job)?.minutes);card.append(time);
   $('quoteItems').append(card);
  }
  const only=tasks.length===1&&approvedQuotes.length===1&&approvedQuotes[0].result.status==='orientative_range'?approvedQuotes[0].result.price:null;
  $('quoteTotal').textContent=only?euro(only.min)+' – '+euro(only.max)+' sin IVA, orientativo':'Pendiente de valoración conjunta';
- $('quoteTime').textContent='Duración: pendiente de valoración';
+ $('quoteTime').textContent='Duración orientativa: '+formatWorkDuration(calc.status==='estimate'?calc.workMinutes:null);
  $('pricingNotice').textContent=estimateText;
  $('approvedList').replaceChildren();
  $('approvedSection').hidden=approvedQuotes.length===0;
