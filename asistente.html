@@ -140,6 +140,23 @@ function renderQuestions(){
   container.append(fieldset);
  }
 }
+function measuredQuantity(job){
+ const saved=answers.get(job)||{};
+ const raw=saved.superficie??saved.cantidad??saved.longitud??saved.puntos;
+ return raw==null||String(raw).trim()===''?null:Number(raw);
+}
+function approvedScopeMatches(job){
+ const saved=answers.get(job)||{};
+ const qty=measuredQuantity(job);
+ if(qty!==null&&qty!==1)return false;
+ if(job==='Enchufes'&&saved.tipo&&saved.tipo!=='Sustitución')return false;
+ if(job==='Fugas'&&saved.acceso&&saved.acceso!=='Sí')return false;
+ return scopeConfirmed.has(job);
+}
+function rangeWithVat(min,max,vat){
+ return [Math.round(min*(100+vat))/100,Math.round(max*(100+vat))/100];
+}
+const euro=n=>n.toLocaleString('es-ES',{style:'currency',currency:'EUR'});
 function questionSummary(){
  return [...selected].flatMap(job=>{
   const saved=answers.get(job)||{};
@@ -213,13 +230,13 @@ $('form').addEventListener('submit',e=>{
  const tasks=[...selected].map(clean);
  const detail=clean($('details').value),town=clean($('town').value),condition=$('surface').value;
  const visit=conditionsNeedingVisit.has(condition);
- const calc=estimate(tasks.map(id=>({id,quantity:1})),catalog,21);
+ const calc=estimate(tasks.map(id=>({id,quantity:measuredQuantity(id)})),catalog,21);
  const estimateText=calc.status==='estimate'
   ?'Importe orientativo sin IVA: '+(calc.base/100).toFixed(2)+' €; IVA: '+(calc.tax/100).toFixed(2)+' €; total: '+(calc.total/100).toFixed(2)+' €'
-  :'Precio, IVA y duración: pendientes de valoración técnica y tarifas autorizadas.';
+  :'Total de la solicitud y duración: pendientes de valoración técnica. Solo se muestran rangos autorizados para trabajos sencillos.';
  const approvedQuotes=approvedSimpleJobs.filter(row=>selected.has(row.job)).map(row=>({
   row,result:approvedSimpleQuote(row.job,{
-   surface:condition,scopeConfirmed:scopeConfirmed.has(row.job),
+   surface:condition,scopeConfirmed:approvedScopeMatches(row.job),
    localAreaConfirmed:$('localArea').checked,extraWork:$('extraWork').checked
   })
  }));
@@ -250,9 +267,10 @@ $('form').addEventListener('submit',e=>{
   const price=document.createElement('p');price.textContent=result.status==='orientative_range'
    ?row.min+'–'+row.max+' € SIN IVA · materiales aparte. Orientativo, pendiente de comprobación.'
    :result.reason||'Requiere valoración individual.';
+  const vatLine=document.createElement('p');vatLine.className='muted';if(result.status==='orientative_range'){const [lo,hi]=rangeWithVat(row.min,row.max,21);vatLine.textContent='Ejemplo con IVA general del 21%: '+euro(lo)+' – '+euro(hi)+' (materiales aparte; tipo aplicable por confirmar). Duración pendiente de valoración.';} 
   const scope=document.createElement('p');scope.className='muted';
   scope.textContent='Incluye: '+row.includes+' No incluye: '+row.excludes;
-  card.append(heading,price,scope);$('approvedList').append(card);
+  card.append(heading,price,vatLine,scope);$('approvedList').append(card);
  }
  const refs=referencesFor(tasks);
  $('marketList').replaceChildren();
@@ -269,7 +287,7 @@ $('form').addEventListener('submit',e=>{
     const label=document.createElement('label');
     label.textContent=ref.job==='Pintar paredes'?'Superficie real de pared a pintar (m²)':'Superficie real de suelo a instalar (m²)';
     const input=document.createElement('input');input.type='number';input.min='0.01';input.max='500';input.step='0.01';
-    input.placeholder='Ej.: 12,5';input.setAttribute('aria-label',label.textContent);
+    input.placeholder='Ej.: 12,5';input.setAttribute('aria-label',label.textContent);const previous=measuredQuantity(ref.job);if(previous!==null&&Number.isFinite(previous))input.value=String(previous);
     const update=()=>{
       const amount=input.value.trim()===''?null:Number(input.value);
       const q=quote(amount);
@@ -281,7 +299,7 @@ $('form').addEventListener('submit',e=>{
     label.append(input);card.append(label);
     update();
   }else{
-    const q=quote(1);
+    const q=quote(measuredQuantity(ref.job)??1);
     guidance.textContent=q.status==='market_reference_only'
       ?'Servicio de referencia: '+q.price.min.toFixed(2)+'–'+q.price.max.toFixed(2)+' €. Requiere comprobar alcance, material e IVA.'
       :q.reason||'Pendiente de visita.';
