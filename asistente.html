@@ -79,8 +79,18 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <p class="notice" id="pricingNotice">Los precios y tiempos quedan pendientes hasta verificar las tarifas y condiciones de la obra. No se inventan importes.</p>
 <section id="approvedSection" hidden aria-label="Precios orientativos propios Home Repair JJ"><h2>Orientación Home Repair JJ</h2><p class="muted">Los siguientes rangos se aplican exclusivamente a los trabajos sencillos confirmados. Son importes SIN IVA, sin suministro de materiales, no vinculantes y sujetos a revisión. No se suman automáticamente porque una visita puede agrupar varios trabajos.</p><div id="approvedList"></div></section>
 <section id="marketSection" hidden aria-label="Referencias de precios de mercado"><h2>Referencias de mercado publicadas</h2><p class="muted">Estos rangos proceden de guías públicas de 2025–2026. No son tarifas de Home Repair JJ ni un presupuesto para tu obra. Cada fuente tiene un alcance distinto y puede incluir o excluir materiales e IVA. No se suman automáticamente.</p><div id="marketList"></div><p class="muted">Los cálculos por m² requieren superficies medidas de verdad. No se suman trabajos diferentes ni se añade IVA cuando las fuentes no indican las mismas condiciones.</p></section>
-<a class="action" id="mail" href="#">Abrir correo</a>
-<a class="action" id="wa" href="#" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
+<details id="personalRequest"><summary class="action">Solicitar presupuesto personalizado</summary>
+<form id="contactForm">
+<label for="customerName">Nombre</label><input id="customerName" autocomplete="name" maxlength="100" required>
+<label for="customerPhone">Teléfono (opcional si indicas correo)</label><input id="customerPhone" type="tel" autocomplete="tel" maxlength="30">
+<label for="customerEmail">Correo electrónico (opcional si indicas teléfono)</label><input id="customerEmail" type="email" autocomplete="email" maxlength="150">
+<label><input type="checkbox" id="contactConsent" required>Autorizo a Home Repair JJ a utilizar estos datos para responder a mi solicitud. <a href="privacidad.html" target="_blank" rel="noopener noreferrer">Privacidad</a>.</label>
+<p id="contactError" role="alert"></p>
+<button type="submit" value="mail">Preparar correo</button>
+<button type="submit" value="wa">Preparar WhatsApp</button>
+<p class="muted">No se guarda en un servidor ni se envía automáticamente. Revisa el mensaje y confirma su envío en la aplicación elegida.</p>
+</form>
+</details>
 <button type="button" id="edit">Modificar solicitud</button>
 <p class="muted">Al pulsar correo o WhatsApp se abrirá esa aplicación con el mensaje preparado; <strong>tú tendrás que confirmar el envío</strong>. No se envía automáticamente.</p>
 </section>
@@ -94,6 +104,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <a style="color:white" href="contacto.html">Contacto</a>
 </nav>
 <script type="module">
+import {personalRequestLinks} from './jj-personal-request.mjs';
 import {estimate} from './jj-estimate.mjs';
 import {referencesFor} from './jj-market-references.mjs';
 import {referenceQuote} from './jj-public-reference-quote.mjs';
@@ -245,10 +256,19 @@ $('form').addEventListener('submit',e=>{
   card.append(title,price,guidance,scope,inc,source);
   $('marketList').append(card);
  }
- $('mail').href='mailto:home.repair.jj30@gmail.com?subject='+encodeURIComponent('Solicitud de presupuesto Home Repair JJ')+'&body='+encodeURIComponent(summary);
- $('wa').href='https://wa.me/34614064358?text='+encodeURIComponent(summary);
+ $('personalRequest').open=false;
+ $('contactError').textContent='';
  $('result').hidden=false;
  $('result').scrollIntoView({behavior:'smooth',block:'start'});
+});
+$('contactForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ $('contactError').textContent='';
+ if($('result').hidden || !$('contactForm').reportValidity())return;
+ const result=personalRequestLinks({summary:$('out').textContent,name:$('customerName').value,phone:$('customerPhone').value,email:$('customerEmail').value,consent:$('contactConsent').checked});
+ if(!result.ok){$('contactError').textContent=result.error;return;}
+ if(e.submitter?.value==='wa')window.open(result.whatsapp,'_blank','noopener,noreferrer');
+ else window.location.href=result.mail;
 });
 $('edit').addEventListener('click',()=>{$('result').hidden=true;$('details').focus()});
 </script>
