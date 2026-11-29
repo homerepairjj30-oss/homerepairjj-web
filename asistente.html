@@ -104,6 +104,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <a style="color:white" href="contacto.html">Contacto</a>
 </nav>
 <script type="module">
+import {personalRequestLinks} from './jj-personal-request.mjs';
 import {estimate} from './jj-estimate.mjs';
 import {referencesFor} from './jj-market-references.mjs';
 import {referenceQuote} from './jj-public-reference-quote.mjs';
@@ -264,12 +265,10 @@ $('contactForm').addEventListener('submit',e=>{
  e.preventDefault();
  $('contactError').textContent='';
  if($('result').hidden || !$('contactForm').reportValidity())return;
- const name=clean($('customerName').value),phone=clean($('customerPhone').value),email=clean($('customerEmail').value);
- if(!name||(!email&&!phone)){ $('contactError').textContent='Indica tu nombre y al menos un teléfono o correo.';return; }
- if(phone && (!/^[+0-9 ()-]+$/.test(phone)||phone.replace(/\D/g,'').length<6)){ $('contactError').textContent='Comprueba el teléfono.';return; }
- const msg=$('out').textContent+'\n\nSOLICITUD PERSONALIZADA\nNombre: '+name+(phone?'\nTeléfono: '+phone:'')+(email?'\nCorreo: '+email:'')+'\nAutorizo el contacto para responder a esta solicitud.';
- if(e.submitter?.value==='wa')window.open('https://wa.me/34614064358?text='+encodeURIComponent(msg),'_blank','noopener,noreferrer');
- else window.location.href='mailto:home.repair.jj30@gmail.com?subject='+encodeURIComponent('Solicitud personalizada Home Repair JJ')+'&body='+encodeURIComponent(msg);
+ const result=personalRequestLinks({summary:$('out').textContent,name:$('customerName').value,phone:$('customerPhone').value,email:$('customerEmail').value,consent:$('contactConsent').checked});
+ if(!result.ok){$('contactError').textContent=result.error;return;}
+ if(e.submitter?.value==='wa')window.open(result.whatsapp,'_blank','noopener,noreferrer');
+ else window.location.href=result.mail;
 });
 $('edit').addEventListener('click',()=>{$('result').hidden=true;$('details').focus()});
 </script>
