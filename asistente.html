@@ -78,7 +78,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <p class="notice" id="pricingNotice">Los precios y tiempos quedan pendientes hasta verificar las tarifas y condiciones de la obra. No se inventan importes.</p>
 <section id="approvedSection" hidden aria-label="Precios orientativos propios Home Repair JJ"><h2>Orientación Home Repair JJ</h2><p class="muted">Los siguientes rangos se aplican exclusivamente a los trabajos sencillos confirmados. Son importes SIN IVA, sin suministro de materiales, no vinculantes y sujetos a revisión. No se suman automáticamente porque una visita puede agrupar varios trabajos.</p><div id="approvedList"></div></section>
 <section id="marketSection" hidden aria-label="Referencias de precios de mercado"><h2>Referencias de mercado publicadas</h2><p class="muted">Estos rangos proceden de guías públicas de 2025–2026. No son tarifas de Home Repair JJ ni un presupuesto para tu obra. Cada fuente tiene un alcance distinto y puede incluir o excluir materiales e IVA. No se suman automáticamente.</p><div id="marketList"></div><p class="muted">Los cálculos por m² requieren superficies medidas de verdad. No se suman trabajos diferentes ni se añade IVA cuando las fuentes no indican las mismas condiciones.</p></section>
-<h3>¿Quieres una valoración más precisa?</h3><p>La valoración es orientativa. Para confirmar el precio, podemos valorar las condiciones reales mediante una visita técnica. El importe puede mantenerse o variar.</p><button type="button" id="openContact" aria-expanded="false" aria-controls="personalContact">Solicitar presupuesto personalizado</button><section id="personalContact" hidden><form id="contactForm"><label for="contactName">Nombre</label><input id="contactName" autocomplete="name" maxlength="100" required><label for="contactPhone">Teléfono (opcional)</label><input id="contactPhone" type="tel" autocomplete="tel" maxlength="30"><label for="contactEmail">Correo electrónico (opcional)</label><input id="contactEmail" type="email" autocomplete="email" maxlength="180"><p class="muted">Indica al menos una vía de contacto. No necesitas crear una cuenta.</p><label><input type="checkbox" id="contactConsent" required> Acepto compartir estos datos y mi solicitud con Home Repair JJ para que contacte conmigo sobre este trabajo. <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a>.</label><p id="contactError" role="alert"></p><button type="submit">Preparar solicitud personalizada</button></form><section id="contactReady" hidden><p class="muted">Revisa el mensaje antes de enviarlo. Todavía no se ha enviado ni guardado en un servidor.</p><pre id="contactPreview"></pre><div class="quote-actions"><a class="action" id="wa" target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a><a class="action" id="mail">Enviar por correo</a></div></section></section><button type="button" id="edit">Modificar solicitud</button>
+<h3>¿Quieres una valoración más precisa?</h3><p>La valoración es orientativa. Para confirmar el precio, podemos valorar las condiciones reales mediante una visita técnica. El importe puede mantenerse o variar.</p><button type="button" id="openContact" aria-expanded="false" aria-controls="personalContact">Solicitar presupuesto personalizado</button><section id="personalContact" hidden><form id="contactForm"><label for="contactName">Nombre</label><input id="contactName" autocomplete="name" maxlength="100" required><label for="contactPhone">Teléfono (opcional)</label><input id="contactPhone" type="tel" autocomplete="tel" maxlength="30"><label for="contactEmail">Correo electrónico (opcional)</label><input id="contactEmail" type="email" autocomplete="email" maxlength="180"><p class="muted">Indica al menos una vía de contacto. No necesitas crear una cuenta.</p><label><input type="checkbox" id="contactConsent" required> Acepto compartir estos datos y mi solicitud con Home Repair JJ para que contacte conmigo sobre este trabajo. <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a>.</label><p id="contactError" role="alert"></p><button type="submit">Preparar solicitud personalizada</button></form><section id="contactReady" hidden><p class="muted">Revisa el mensaje antes de enviarlo. Todavía no se ha enviado ni guardado en un servidor.</p><pre id="contactPreview"></pre><button type="button" id="directSend" hidden>Enviar solicitud a Home Repair JJ</button><p id="directStatus" role="status"></p><div class="quote-actions"><a class="action" id="wa" target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a><a class="action" id="mail">Enviar por correo</a></div></section></section><button type="button" id="edit">Modificar solicitud</button>
 <p class="muted">Al pulsar correo o WhatsApp se abrirá esa aplicación con el mensaje preparado; <strong>tú tendrás que confirmar el envío</strong>. No se envía automáticamente.</p>
 </section>
 <footer>Servicio de orientación sin conexión a la aplicación privada. No almacena solicitudes en servidores ni recoge fotos. Los cálculos solo mostrarán importes cuando existan tarifas públicas expresamente aprobadas. <a href="./aviso-legal.html">Aviso legal</a> · <a href="./privacidad.html">Privacidad</a></footer>
@@ -91,6 +91,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <a style="color:white" href="contacto.html">Contacto</a>
 </nav>
 <script type="module">
+import {createRequestSender} from './jj-request-client.mjs';
 import {estimate} from './jj-estimate.mjs';
 import {referencesFor} from './jj-market-references.mjs';
 import {referenceQuote} from './jj-public-reference-quote.mjs';
@@ -345,14 +346,21 @@ $('form').addEventListener('submit',e=>{
   $('marketList').append(card);
  }
  currentSummary=summary;
+ currentJobs=tasks.map(job=>({job,answers:(jobQuestions[job]||[]).filter(([key])=>clean((answers.get(job)||{})[key]??'')).map(([key,prompt])=>({question:clean(prompt),answer:clean((answers.get(job)||{})[key])}))}));
+ currentTown=town;currentNotes=detail;
  resetContactResult();
  $('personalContact').hidden=true;
  $('openContact').setAttribute('aria-expanded','false');
  $('result').hidden=false;
  $('result').scrollIntoView({behavior:'smooth',block:'start'});
 });
-let currentSummary='';
+let currentSummary='',currentJobs=[],currentTown='',currentNotes='';
+const sender=createRequestSender(null); // Sin URL real: no transmitir datos hasta revisión y despliegue.
+let preparedPayload=null;
 function resetContactResult(){
+ preparedPayload=null;
+ $('directStatus').textContent='';
+ $('directSend').hidden=true;
  $('contactReady').hidden=true;
  $('contactPreview').textContent='';
  $('wa').removeAttribute('href');
@@ -376,7 +384,16 @@ $('contactForm').addEventListener('submit',e=>{
  $('contactPreview').textContent=message;
  $('mail').href='mailto:home.repair.jj30@gmail.com?subject='+encodeURIComponent('Solicitud de presupuesto personalizado')+'&body='+encodeURIComponent(message);
  $('wa').href='https://wa.me/34614064358?text='+encodeURIComponent(message);
+ preparedPayload={name,phone,email,town:currentTown,notes:currentNotes,jobs:currentJobs,consent:true};
+ $('directSend').hidden=!sender.enabled;
  $('contactReady').hidden=false;
+});
+$('directSend').addEventListener('click',async()=>{
+ if(!preparedPayload||!$('contactConsent').checked||!sender.enabled)return;
+ const payload=preparedPayload,button=$('directSend');button.disabled=true;
+ try{await sender.send(payload);if(preparedPayload===payload){$('directStatus').textContent='Solicitud recibida. Contactaremos contigo.';button.hidden=true;}}
+ catch{if(preparedPayload===payload)$('directStatus').textContent='No se ha podido confirmar la recepción. Puedes reintentar o utilizar WhatsApp o correo.';}
+ finally{button.disabled=false;}
 });
 $('edit').addEventListener('click',()=>{resetContactResult();currentSummary='';$('result').hidden=true;$('details').focus()});
 </script>
