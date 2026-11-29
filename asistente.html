@@ -74,9 +74,9 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <p class="notice" id="pricingNotice">Los precios y tiempos quedan pendientes hasta verificar las tarifas y condiciones de la obra. No se inventan importes.</p>
 <section id="approvedSection" hidden aria-label="Precios orientativos propios Home Repair JJ"><h2>Orientación Home Repair JJ</h2><p class="muted">Los siguientes rangos se aplican exclusivamente a los trabajos sencillos confirmados. Son importes SIN IVA, sin suministro de materiales, no vinculantes y sujetos a revisión. No se suman automáticamente porque una visita puede agrupar varios trabajos.</p><div id="approvedList"></div></section>
 <section id="marketSection" hidden aria-label="Referencias de precios de mercado"><h2>Referencias de mercado publicadas</h2><p class="muted">Estos rangos proceden de guías públicas de 2025–2026. No son tarifas de Home Repair JJ ni un presupuesto para tu obra. Cada fuente tiene un alcance distinto y puede incluir o excluir materiales e IVA. No se suman automáticamente.</p><div id="marketList"></div><p class="muted">Los cálculos por m² requieren superficies medidas de verdad. No se suman trabajos diferentes ni se añade IVA cuando las fuentes no indican las mismas condiciones.</p></section>
-<fieldset><legend>Datos para contactar contigo</legend><label for="clientName">Nombre</label><input id="clientName" maxlength="100" autocomplete="name"><label for="clientContact">Teléfono o correo electrónico</label><input id="clientContact" maxlength="150"><p class="muted">Opcionales para el cálculo. Añádelos si quieres que contactemos contigo. Solo se incorporan al mensaje que tú decidas enviar.</p><label><input type="checkbox" id="visitRequest">Me interesa concertar una visita técnica</label></fieldset><a class="action" id="mail" href="#">Abrir correo</a>
+<button type="button" id="personalize" aria-expanded="false" aria-controls="personalPanel">Solicitar presupuesto personalizado</button><section id="personalPanel" hidden><fieldset><legend>Datos para contactar contigo</legend><label for="clientName">Nombre</label><input id="clientName" maxlength="100" autocomplete="name"><label for="clientContact">Teléfono o correo electrónico</label><input id="clientContact" maxlength="150"><p class="muted">Introduce tu nombre y teléfono o correo si quieres que contactemos contigo. Solo se incorporan al mensaje que tú decidas enviar.</p><label><input type="checkbox" id="visitRequest">Me interesa concertar una visita técnica</label></fieldset><a class="action" id="mail" href="#">Abrir correo</a>
 <a class="action" id="wa" href="#" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
-<button type="button" id="edit">Modificar solicitud</button>
+</section><button type="button" id="edit">Modificar solicitud</button>
 <p class="muted">Al pulsar correo o WhatsApp se abrirá esa aplicación con el mensaje preparado; <strong>tú tendrás que confirmar el envío</strong>. No se envía automáticamente.</p>
 </section>
 <footer>Servicio de orientación sin conexión a la aplicación privada. No almacena solicitudes en servidores ni recoge fotos. Los cálculos solo mostrarán importes cuando existan tarifas públicas expresamente aprobadas. <a href="./aviso-legal.html">Aviso legal</a> · <a href="./privacidad.html">Privacidad</a></footer>
@@ -237,6 +237,8 @@ $('form').addEventListener('submit',e=>{
   card.append(title,price,guidance,scope,inc,source);
   $('marketList').append(card);
  }
+ $('personalPanel').hidden=true;
+ $('personalize').setAttribute('aria-expanded','false');
  const refreshContact=()=>{
  const name=clean($('clientName').value),contact=clean($('clientContact').value);
  const message=[summary,'Origen: Web JJ','Nombre: '+(name||'No indicado'),'Contacto: '+(contact||'Por el canal de envío'),'Visita técnica solicitada: '+($('visitRequest').checked?'Sí':'No')].join('\n');
@@ -248,6 +250,8 @@ $('form').addEventListener('submit',e=>{
  $('result').hidden=false;
  $('result').scrollIntoView({behavior:'smooth',block:'start'});
 });
+$('personalize').addEventListener('click',()=>{const panel=$('personalPanel');panel.hidden=!panel.hidden;$('personalize').setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden)$('clientName').focus()});
+for(const id of ['mail','wa']) $(id).addEventListener('click',e=>{if(!clean($('clientName').value)||!clean($('clientContact').value)){e.preventDefault();alert('Introduce tu nombre y un teléfono o correo para que podamos contactar contigo.');$('clientName').focus();}});
 $('edit').addEventListener('click',()=>{$('result').hidden=true;$('details').focus()});
 </script>
 </body></html>
