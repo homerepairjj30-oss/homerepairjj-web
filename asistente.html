@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>JJ · Asistente de presupuestos | Home Repair JJ</title>
+<meta name="description" content="Solicita una valoración orientativa de reparaciones y reformas en Tarragona con el asistente JJ de Home Repair JJ.">
+<link rel="canonical" href="https://homerepairjj.es/asistente.html">
+<meta property="og:type" content="website"><meta property="og:title" content="JJ · Asistente de presupuestos | Home Repair JJ"><meta property="og:description" content="Solicita una valoración orientativa de reparaciones y reformas en Tarragona con el asistente JJ de Home Repair JJ."><meta property="og:url" content="https://homerepairjj.es/asistente.html"><meta property="og:locale" content="es_ES">
+
 <style>
 :root{color-scheme:light;--olive:#495c40;--sand:#f1e5d2;--ink:#243126;--line:#d6d9ce}
 *{box-sizing:border-box}body{margin:0;padding:16px;background:#f6f3ee;color:var(--ink);font:16px/1.5 system-ui,-apple-system,sans-serif}
@@ -30,6 +34,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <div><h1>JJ · Asistente de presupuestos</h1><small>HOME REPAIR JJ · PRESUPUESTO ORIENTATIVO</small></div>
 </header>
 <p><a href="./index.html">← Volver a Home Repair JJ</a></p>
+<noscript><p>El asistente necesita JavaScript. Puedes solicitar presupuesto directamente desde <a href="contacto.html">Contacto</a>.</p></noscript>
 <p id="chat">¡Hola! Soy JJ. Cuéntame qué reparación o reforma necesitas.</p>
 <div class="notice">Esta herramienta prepara una <strong>solicitud orientativa</strong>. No constituye un presupuesto cerrado ni una oferta contractual. El precio definitivo requiere revisar medidas, materiales y estado de la obra.</div>
 <h2>1. Selecciona los trabajos</h2>
@@ -142,6 +147,8 @@ function renderScopes(){
  }
 }
 renderCategories();renderTasks();renderScopes();
+$('form').addEventListener('input',()=>{$('result').hidden=true;});
+$('form').addEventListener('change',()=>{$('result').hidden=true;});
 const conditionsNeedingVisit=new Set(['Grietas o desconchados','Humedad o moho','Desniveles o irregularidades','No lo sé']);
 $('surface').addEventListener('change',()=>{
  $('conditionHint').textContent=conditionsNeedingVisit.has($('surface').value)
@@ -157,7 +164,8 @@ $('form').addEventListener('submit',e=>{
  // Por ahora todas las tareas requieren valoración humana: no suponer unidades ni IVA.
  const tasks=[...selected].map(clean);
  const detail=clean($('details').value),town=clean($('town').value),condition=$('surface').value;
- const visit=conditionsNeedingVisit.has(condition);
+ if(!detail || !town){$('error').textContent='Indica una descripción y localidad válidas.';return;}
+ const visit=conditionsNeedingVisit.has(condition)||$('extraWork').checked;
  const calc=estimate(tasks.map(id=>({id,quantity:1})),catalog,21);
  const estimateText=calc.status==='estimate'
   ?'Importe orientativo sin IVA: '+(calc.base/100).toFixed(2)+' €; IVA: '+(calc.tax/100).toFixed(2)+' €; total: '+(calc.total/100).toFixed(2)+' €'
@@ -208,7 +216,7 @@ $('form').addEventListener('submit',e=>{
   const price=document.createElement('p');
   price.textContent='Referencia de mercado condicionada al estado de la obra.';
   const guidance=document.createElement('p');guidance.className='muted';
-  const quote=qty=>referenceQuote(ref.job,{quantity:qty,surface:condition,ownMaterials:$('own').checked});
+  const quote=qty=>visit ? {status:'requires_visit',reason:'Hay trabajos adicionales o incertidumbre: requiere valoración individual.'} : referenceQuote(ref.job,{quantity:qty,surface:condition,ownMaterials:$('own').checked});
   if(['Pintar paredes','Colocar suelo'].includes(ref.job)){
     const label=document.createElement('label');
     label.textContent=ref.job==='Pintar paredes'?'Superficie real de pared a pintar (m²)':'Superficie real de suelo a instalar (m²)';
