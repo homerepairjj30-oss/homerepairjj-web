@@ -24,6 +24,7 @@ input[type=checkbox]{width:auto;flex:none;accent-color:var(--olive);margin-top:5
 footer{border-top:1px solid var(--line);margin-top:24px;padding-top:14px;font-size:13px;color:#586257}
 a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 #choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:9px}.category{margin:0;min-height:86px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;font-weight:650;font-size:14px}.category svg{width:28px;height:28px}.category[aria-pressed=true]{background:#495c40;color:white}#taskField[hidden]{display:none}#selectedSummary{font-size:14px;color:#495c40;font-weight:600;overflow-wrap:anywhere}
+#jobQuestions[hidden]{display:none}.question-card{border:1px solid #d6d9ce;border-radius:12px;padding:12px;margin:12px 0}.question-card label{display:block;margin:10px 0;font-weight:500}.question-card input,.question-card select{display:block;margin-top:5px}.question-card legend{color:#495c40;font-weight:700}
 </style>
 </head><body><main>
 <header>
@@ -40,8 +41,8 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <fieldset id="approvedScopes" hidden><legend>Para valorar trabajos sencillos</legend>
 <p class="muted">Si se trata de una sustitución o reparación sencilla, confirma lo que se indica. No marques la casilla si tienes dudas o hay una complicación.</p>
 <div id="scopeChecks"></div></fieldset>
-<label for="details">¿Qué necesitas exactamente? Indica medidas y cantidades</label>
-<textarea id="details" rows="4" required maxlength="1800" placeholder="Ejemplo: cambiar un grifo y pintar el techo de una habitación de 12 m². Indica superficies reales; los m² de vivienda no equivalen a m² de pared."></textarea>
+<section id="jobQuestions" hidden><h2>Cuéntame un poco más</h2><p class="muted">Responde lo que sepas. Si no conoces alguna medida, puedes dejarla sin completar.</p><div id="questionCards"></div></section><label for="details">¿Hay algún detalle adicional que quieras explicar?</label>
+<textarea id="details" rows="4" maxlength="1800" placeholder="Ejemplo: cambiar un grifo y pintar el techo de una habitación de 12 m². Indica superficies reales; los m² de vivienda no equivalen a m² de pared."></textarea>
 <label for="surface">Estado de las superficies o instalación</label>
 <select id="surface" required>
 <option value="">Selecciona el estado</option>
@@ -112,6 +113,40 @@ const $=id=>document.getElementById(id);
 const allJobs=[...new Set(Object.values(groups).flat())];
 const selected=new Set();
 const scopeConfirmed=new Set();
+const jobQuestions={"Cambiar váter":[["cantidad","¿Cuántos váteres?","number"],["tipo","Tipo de salida del váter",["Al suelo","A la pared","No lo sé"]],["retirada","¿Hay que retirar el antiguo?",["Sí","No","No lo sé"]]],"Cambiar plato de ducha":[["medidas","Medidas del plato (largo × ancho en cm)","text"],["origen","¿Qué hay actualmente?",["Bañera","Plato de ducha","Obra nueva","No lo sé"]]],"Mampara":[["medidas","Anchura del hueco en cm","number"],["tipo","Tipo de mampara",["Fija","Corredera","Abatible","No lo sé"]]],"Alicatado":[["superficie","Superficie real a alicatar (m²)","number"],["retirada","¿Hay que retirar azulejos antiguos?",["Sí","No","No lo sé"]]],"Fontanería":[["puntos","Número de puntos de agua","number"],["tipo","Tipo de intervención",["Sustitución","Instalación nueva","Avería","No lo sé"]]],"Reforma completa":[["superficie","Superficie del baño (m²)","number"],["alcance","¿Qué instalaciones deseas renovar?","text"]],"Grifería":[["cantidad","Número de grifos","number"],["tipo","Tipo de grifo",["Lavabo","Cocina","Ducha","Empotrado","Otro / no lo sé"]]],"Fugas":[["zona","¿Dónde se aprecia la fuga?","text"],["acceso","¿Se puede acceder a la tubería?",["Sí","No","No lo sé"]]],"Instalación de agua":[["puntos","Número de puntos de agua","number"],["zona","Estancias que necesitan instalación","text"]],"Desagües":[["zona","¿Qué desagüe necesita reparación?","text"],["problema","¿Qué problema presenta?",["Atasco","Fuga","Sustitución","Instalación nueva","No lo sé"]]],"Iluminación":[["cantidad","Número de puntos de luz","number"],["tipo","Tipo de intervención",["Sustituir luminaria","Instalar punto nuevo","Avería","No lo sé"]]],"Enchufes":[["cantidad","Número de enchufes","number"],["tipo","Tipo de intervención",["Sustitución","Instalación nueva","Avería","No lo sé"]]],"Instalación eléctrica":[["superficie","Superficie de la vivienda (m²)","number"],["canalizacion","¿Ya existen tubos y cajas?",["Sí","No","Parcialmente","No lo sé"]]],"Pintar paredes":[["superficie","Superficie real de paredes (m²)","number"],["estado","Estado de las paredes",["Buen estado","Grietas","Humedad","No lo sé"]]],"Pintar techos":[["superficie","Superficie real de techos (m²)","number"],["estado","Estado del techo",["Buen estado","Desconchados","Humedad","No lo sé"]]],"Pladur":[["superficie","Superficie aproximada (m²)","number"],["tipo","Tipo de trabajo",["Tabique","Falso techo","Reparación","Otro"]]],"Colocar suelo":[["superficie","Superficie real de suelo (m²)","number"],["material","Tipo de suelo",["Laminado","Vinílico SPC","Parquet","Cerámico","No lo sé"]],["base","¿Hay que retirar el suelo existente?",["Sí","No","No lo sé"]]],"Rodapiés":[["longitud","Metros lineales de rodapié","number"],["retirada","¿Hay que retirar el rodapié existente?",["Sí","No","No lo sé"]]],"Retirar suelo":[["superficie","Superficie a retirar (m²)","number"],["material","Tipo de suelo existente","text"]],"Montaje de muebles de cocina":[["longitud","Longitud aproximada de muebles (m)","number"],["alcance","¿Qué muebles hay que montar?","text"]],"Alicatado de cocina":[["superficie","Superficie real de pared (m²)","number"],["retirada","¿Hay que retirar el revestimiento antiguo?",["Sí","No","No lo sé"]]],"Reforma de cocina":[["superficie","Superficie de cocina (m²)","number"],["alcance","¿Qué quieres renovar?","text"]],"Aire acondicionado":[["cantidad","Número de equipos","number"],["tipo","Tipo de trabajo",["Instalación","Sustitución","Avería","No lo sé"]],["preinstalacion","¿Existe preinstalación?",["Sí","No","No lo sé"]]],"Mantenimiento de aire acondicionado":[["cantidad","Número de equipos","number"],["problema","¿Qué mantenimiento o problema necesita atención?","text"]],"Puertas":[["cantidad","Número de puertas","number"],["tipo","Tipo de puerta",["Interior","Entrada","Corredera","Otro / no lo sé"]],["marco","¿Hay que cambiar el marco?",["Sí","No","No lo sé"]]],"Montaje de muebles":[["cantidad","Número de muebles","number"],["tipo","Tipo y tamaño aproximado de muebles","text"]],"Ventanas":[["cantidad","Número de ventanas","number"],["medidas","Medidas aproximadas de cada ventana (cm)","text"]],"Persianas":[["cantidad","Número de persianas","number"],["tipo","Tipo de intervención",["Reparación","Sustitución","Motorización","No lo sé"]]],"Otro":[["descripcion","Describe el trabajo que necesitas","text"]]};
+const answers=new Map();
+function renderQuestions(){
+ const container=$('questionCards');container.replaceChildren();
+ $('jobQuestions').hidden=!selected.size;
+ for(const job of selected){
+  const fields=jobQuestions[job]||[['descripcion','Describe el trabajo','text']];
+  const saved=answers.get(job)||{};answers.set(job,saved);
+  const fieldset=document.createElement('fieldset');fieldset.className='question-card';
+  const legend=document.createElement('legend');legend.textContent=job;fieldset.append(legend);
+  for(const [key,prompt,type] of fields){
+   const label=document.createElement('label');label.textContent=prompt;
+   const control=document.createElement(Array.isArray(type)?'select':'input');
+   if(Array.isArray(type)){
+    for(const item of ['',...type]){const o=document.createElement('option');o.value=item;o.textContent=item||'Selecciona una opción';control.append(o)}
+   }else{
+    control.type=type;
+    if(type==='number'){control.min='0.01';control.max='100000';control.step='any';control.placeholder='Si lo sabes';if(key==='cantidad'||key==='puntos'){control.min='1';control.step='1'}}
+    else{control.maxLength=220;control.placeholder='Si lo sabes'}
+   }
+   control.value=saved[key]||'';
+   control.addEventListener('input',()=>{saved[key]=control.value});
+   label.append(control);fieldset.append(label);
+  }
+  container.append(fieldset);
+ }
+}
+function questionSummary(){
+ return [...selected].flatMap(job=>{
+  const saved=answers.get(job)||{};
+  return (jobQuestions[job]||[]).filter(([key])=>String(saved[key]||'').trim()).map(([key,prompt])=>'• '+job+' — '+prompt+': '+clean(saved[key]));
+ });
+}
+
 let visible=null;
 const categoryIcons={
  'Todos':'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -143,7 +178,7 @@ function renderTasks(){
  for(const name of names){
   const label=document.createElement('label'),c=document.createElement('input');
   c.type='checkbox';c.value=name;c.checked=selected.has(name);
-  c.addEventListener('change',()=>{if(c.checked)selected.add(name);else {selected.delete(name);scopeConfirmed.delete(name)}renderScopes();$('selectedSummary').textContent=selected.size?'Seleccionados: '+[...selected].join(', '):'Selecciona los trabajos que necesites.'});
+  c.addEventListener('change',()=>{if(c.checked)selected.add(name);else {selected.delete(name);scopeConfirmed.delete(name);answers.delete(name)}renderScopes();renderQuestions();$('selectedSummary').textContent=selected.size?'Seleccionados: '+[...selected].join(', '):'Selecciona los trabajos que necesites.'});
   label.append(c,' '+name);$('tasks').append(label);
  }
  $('chat').textContent=selected.size
@@ -161,7 +196,7 @@ function renderScopes(){
   l.append(c,' '+r.qualification);$('scopeChecks').append(l);
  }
 }
-renderCategories();renderTasks();renderScopes();
+renderCategories();renderTasks();renderScopes();renderQuestions();
 const conditionsNeedingVisit=new Set(['Grietas o desconchados','Humedad o moho','Desniveles o irregularidades','No lo sé']);
 $('surface').addEventListener('change',()=>{
  $('conditionHint').textContent=conditionsNeedingVisit.has($('surface').value)
@@ -194,7 +229,8 @@ $('form').addEventListener('submit',e=>{
    :row.label+': pendiente de valoración. '+result.reason);
  const summary=[
   'SOLICITUD · HOME REPAIR JJ','Trabajos:',...tasks.map(t=>'• '+t),
-  'Descripción y medidas: '+detail,
+  ...questionSummary(),
+  'Descripción adicional: '+(detail||'Sin detalles adicionales'),
   'Estado declarado: '+condition,
   'Localidad: '+town,
   'Materiales: '+($('own').checked?'Los aporta el cliente':'A determinar'),
