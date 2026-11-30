@@ -79,7 +79,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <h2>2. Revisa tu solicitud</h2>
 <p id="out"></p>
 <p class="notice" id="pricingNotice">Los precios y tiempos quedan pendientes hasta verificar las tarifas y condiciones de la obra. No se inventan importes.</p>
-<section id="approvedSection" hidden aria-label="Precios orientativos propios Home Repair JJ"><h2>Mano de obra · Home Repair JJ</h2><p class="muted">Los importes corresponden al alcance confirmado de cada partida. Los trabajos por superficie o longitud se calculan según la medida indicada. Para varias intervenciones se solicita valoración conjunta. Son importes SIN IVA, sin suministro de materiales, no vinculantes y sujetos a revisión. No se suman automáticamente porque una visita puede agrupar varios trabajos.</p><div id="approvedList"></div><div id="vatPreview" hidden><label for="vatChoice">Simular IVA (opcional)</label><select id="vatChoice"><option value="">Ver solo precios sin IVA</option><option value="21">Ejemplo con IVA del 21 %</option><option value="10">Ejemplo con IVA del 10 % (solo si procede legalmente)</option></select><p class="muted">El tipo aplicable lo confirmará Home Repair JJ. Se muestra por intervención. Cuando la solicitud incluye una sola intervención con suministro valorado, también se muestra el total orientativo conjunto.</p><div id="vatBreakdown" aria-live="polite"></div></div></section>
+<section id="approvedSection" hidden aria-label="Precios orientativos propios Home Repair JJ"><h2>Mano de obra · Home Repair JJ</h2><p class="muted">Los importes corresponden al alcance confirmado de cada partida. Los trabajos por superficie o longitud se calculan según la medida indicada. Los importes compatibles confirmados se suman de forma orientativa. Son importes SIN IVA, sin suministro de materiales, no vinculantes y sujetos a revisión. Las partidas pendientes y posibles solapamientos requieren valoración conjunta.</p><div id="approvedList"></div><div id="vatPreview" hidden><label for="vatChoice">Simular IVA (opcional)</label><select id="vatChoice"><option value="">Ver solo precios sin IVA</option><option value="21">Ejemplo con IVA del 21 %</option><option value="10">Ejemplo con IVA del 10 % (solo si procede legalmente)</option></select><p class="muted">El tipo aplicable lo confirmará Home Repair JJ. Se muestra por intervención y en el subtotal conjunto. Si faltan partidas o materiales por valorar, el total es parcial.</p><div id="vatBreakdown" aria-live="polite"></div></div></section>
 
 <section id="materialSection" hidden aria-label="Estimación de materiales"><h2>Previsión global de materiales</h2><p class="muted">Estimación orientativa de suministro sin IVA, independiente de la mano de obra y sujeta a confirmación de medidas, calidades y disponibilidad. Si aportas los materiales, no se añade esta previsión.</p><div id="materialList"></div><p id="materialTotal" aria-live="polite"></p></section>
 <details id="personalRequest"><summary class="action">Solicitar presupuesto personalizado</summary>
@@ -269,11 +269,18 @@ const euro=cents=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximum
 function vatLines(){
  const rate=Number($('vatChoice').value);
  const lines=validApprovedQuotes.map(({row,result})=>{const v=simulateApprovedVAT(result.price,rate);return v?row.label+' · Base: '+euro(v.min.base)+' – '+euro(v.max.base)+'; IVA '+rate+' %: '+euro(v.min.tax)+' – '+euro(v.max.tax)+'; total: '+euro(v.min.total)+' – '+euro(v.max.total):null;}).filter(Boolean);
- if($('vatChoice').value && selected.size===1 && validApprovedQuotes.length===1 && materialEstimate.amount>0 && !materialEstimate.pending.length){
-  const p=validApprovedQuotes[0].result.price, m=materialEstimate.amount/100;
-  const v=simulateApprovedVAT({min:p.min+m,max:p.max+m,vatIncluded:false},rate);
-  if(v)lines.push('Total orientativo (mano de obra y suministro) · Base: '+euro(v.min.base)+' – '+euro(v.max.base)+'; IVA '+rate+' %: '+euro(v.min.tax)+' – '+euro(v.max.tax)+'; total: '+euro(v.min.total)+' – '+euro(v.max.total));
- }
+ if(!validApprovedQuotes.length)return lines;
+ const moneyRange=(a,b)=>a===b?euro(a):euro(a)+' – '+euro(b);
+ const labor=validApprovedQuotes.reduce((sum,{result})=>({min:sum.min+Math.round(result.price.min*100),max:sum.max+Math.round(result.price.max*100)}),{min:0,max:0});
+ const complete=validApprovedQuotes.length===selected.size && !materialEstimate.pending.length;
+ const materials=$('own').checked?0:materialEstimate.amount;
+ const base={min:labor.min+materials,max:labor.max+materials};
+ if(selected.size>1 && selected.has('Enchufes'))lines.push('Enchufe con visita: pendiente de valoración conjunta para evitar duplicar desplazamientos.');
+ lines.push('Mano de obra valorada SIN IVA: '+moneyRange(labor.min,labor.max));
+ lines.push('Suministro valorado SIN IVA: '+euro(materials));
+ lines.push((complete?'Subtotal orientativo':'Subtotal parcial (quedan partidas por valorar)')+' SIN IVA: '+moneyRange(base.min,base.max));
+ const v=simulateApprovedVAT({min:base.min/100,max:base.max/100,vatIncluded:false},rate);
+ if(v)lines.push('IVA '+rate+' %: '+moneyRange(v.min.tax,v.max.tax)+'; '+(complete?'Total orientativo':'Total parcial, no definitivo')+': '+moneyRange(v.min.total,v.max.total));
  return lines;
 }
 function renderVAT(){const target=$('vatBreakdown');target.replaceChildren();for(const line of vatLines()){const p=document.createElement('p');p.textContent=line;target.append(p);}}
@@ -358,7 +365,7 @@ $('form').addEventListener('submit',e=>{
  const summary=[
   'SOLICITUD · HOME REPAIR JJ','Trabajos:',...tasks.map(t=>'• '+t),
   ...simpleQuotes.map(({row})=>'Cantidad de '+row.job.toLowerCase()+': '+quantityFor(row.job)+' unidad(es).'),
-  ...(tasks.length>1||simpleQuotes.some(({row})=>quantityFor(row.job)>1)?['Varios trabajos o unidades: solicitar valoración conjunta; no sumar visitas ni precios automáticamente.']:[]),
+  ...(tasks.length>1||simpleQuotes.some(({row})=>quantityFor(row.job)>1)?['Varios trabajos o unidades: subtotal de partidas compatibles valoradas; confirmar alcance y desplazamientos sin duplicarlos.']:[]),
   ...[...workMeasurements].filter(([job])=>selected.has(job)).map(([job,value])=>job+': '+value+' '+measureSpecs[job][1]+' declarados por el cliente.'),
   ...(tasks.includes('Reforma completa')?['Reforma integral: las partidas seleccionadas pueden formar parte de la misma obra; confirmar alcance sin duplicarlas.']:[]),
   'Descripción y medidas: '+detail,
@@ -385,7 +392,7 @@ $('form').addEventListener('submit',e=>{
   scope.textContent='Incluye: '+row.includes+' No incluye: '+row.excludes;
   card.append(heading,price);if(result.status==='orientative_range'){const time=document.createElement('p');time.textContent='Duración orientativa: '+result.duration+' de trabajo efectivo (sin desplazamiento ni imprevistos).';card.append(time);}card.append(scope);$('approvedList').append(card);
  }
- validApprovedQuotes=approvedQuotes.filter(({result})=>result.status==='orientative_range');
+ validApprovedQuotes=approvedQuotes.filter(({row,result})=>result.status==='orientative_range' && !(selected.size>1 && row.job==='Enchufes'));
  $('vatPreview').hidden=validApprovedQuotes.length===0;
  $('vatChoice').value='';renderMaterials();renderVAT();
  requestId=null;
