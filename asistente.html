@@ -78,7 +78,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <h2>2. Revisa tu solicitud</h2>
 <p id="out"></p>
 <p class="notice" id="pricingNotice">Los precios y tiempos quedan pendientes hasta verificar las tarifas y condiciones de la obra. No se inventan importes.</p>
-<section id="approvedSection" hidden aria-label="Precios orientativos propios Home Repair JJ"><h2>Mano de obra · Home Repair JJ</h2><p class="muted">Los importes corresponden al alcance confirmado de cada partida. Los trabajos por superficie o longitud se calculan según la medida indicada. Para varias intervenciones se solicita valoración conjunta. Son importes SIN IVA, sin suministro de materiales, no vinculantes y sujetos a revisión. No se suman automáticamente porque una visita puede agrupar varios trabajos.</p><div id="approvedList"></div><div id="vatPreview" hidden><label for="vatChoice">Simular IVA (opcional)</label><select id="vatChoice"><option value="">Ver solo precios sin IVA</option><option value="21">Ejemplo con IVA del 21 %</option><option value="10">Ejemplo con IVA del 10 % (solo si procede legalmente)</option></select><p class="muted">El tipo aplicable lo confirmará Home Repair JJ. Se muestra por intervención, sin sumar visitas ni materiales.</p><div id="vatBreakdown" aria-live="polite"></div></div></section>
+<section id="approvedSection" hidden aria-label="Precios orientativos propios Home Repair JJ"><h2>Mano de obra · Home Repair JJ</h2><p class="muted">Los importes corresponden al alcance confirmado de cada partida. Los trabajos por superficie o longitud se calculan según la medida indicada. Para varias intervenciones se solicita valoración conjunta. Son importes SIN IVA, sin suministro de materiales, no vinculantes y sujetos a revisión. No se suman automáticamente porque una visita puede agrupar varios trabajos.</p><div id="approvedList"></div><div id="vatPreview" hidden><label for="vatChoice">Simular IVA (opcional)</label><select id="vatChoice"><option value="">Ver solo precios sin IVA</option><option value="21">Ejemplo con IVA del 21 %</option><option value="10">Ejemplo con IVA del 10 % (solo si procede legalmente)</option></select><p class="muted">El tipo aplicable lo confirmará Home Repair JJ. Se muestra por intervención. Cuando la solicitud incluye una sola intervención con suministro valorado, también se muestra el total orientativo conjunto.</p><div id="vatBreakdown" aria-live="polite"></div></div></section>
 
 <section id="materialSection" hidden aria-label="Estimación de materiales"><h2>Previsión global de materiales</h2><p class="muted">Estimación orientativa de suministro sin IVA, independiente de la mano de obra y sujeta a confirmación de medidas, calidades y disponibilidad. Si aportas los materiales, no se añade esta previsión.</p><div id="materialList"></div><p id="materialTotal" aria-live="polite"></p></section>
 <details id="personalRequest"><summary class="action">Solicitar presupuesto personalizado</summary>
@@ -187,7 +187,11 @@ let requestId=null;
 let validApprovedQuotes=[];
 // Reservas globales de suministro, sin precios de productos concretos.
 // Referencias internas provisionales; no son cotizaciones en tiempo real.
+// Los importes existentes son reservas de venta, no costes de compra.
+// Para nuevas bases de compra, se aplica el margen comercial del 10% acordado.
+const supplySaleAmount=base=>Math.ceil(base*1.10*100-1e-8)/100;
 const materialRates={
+ 'Cambiar váter':{unit:'unidades',amount:supplySaleAmount(200)},
  'Colocar parquet SPC':{unit:'m²',amount:25,min:50},
  'Pintar paredes':{unit:'m²',amount:3,min:45},
  'Pintar techos':{unit:'m²',amount:3,min:45},
@@ -210,7 +214,7 @@ function calculateMaterials(){
   if(!rate){result.pending.push(job+': suministro pendiente de valoración.');continue;}
   const q=Number(rate.simple?quantityFor(job):workMeasurements.get(job));
   if(!Number.isFinite(q)||q<=0){result.pending.push(job+': indicar medida o cantidad.');continue;}
-  result.amount+=Math.ceil(Math.max(rate.min||0,q*rate.amount)/5)*500;
+  result.amount+=Math.ceil(Math.max(rate.min||0,q*rate.amount)/5-1e-8)*500;
   result.covered.push(job);
  }
  return result;
@@ -227,7 +231,13 @@ function renderMaterials(){
 const euro=cents=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(cents/100)+' €';
 function vatLines(){
  const rate=Number($('vatChoice').value);
- return validApprovedQuotes.map(({row,result})=>{const v=simulateApprovedVAT(result.price,rate);return v?row.label+' · Base: '+euro(v.min.base)+' – '+euro(v.max.base)+'; IVA '+rate+' %: '+euro(v.min.tax)+' – '+euro(v.max.tax)+'; total: '+euro(v.min.total)+' – '+euro(v.max.total):null;}).filter(Boolean);
+ const lines=validApprovedQuotes.map(({row,result})=>{const v=simulateApprovedVAT(result.price,rate);return v?row.label+' · Base: '+euro(v.min.base)+' – '+euro(v.max.base)+'; IVA '+rate+' %: '+euro(v.min.tax)+' – '+euro(v.max.tax)+'; total: '+euro(v.min.total)+' – '+euro(v.max.total):null;}).filter(Boolean);
+ if($('vatChoice').value && selected.size===1 && validApprovedQuotes.length===1 && materialEstimate.amount>0 && !materialEstimate.pending.length){
+  const p=validApprovedQuotes[0].result.price, m=materialEstimate.amount/100;
+  const v=simulateApprovedVAT({min:p.min+m,max:p.max+m,vatIncluded:false},rate);
+  if(v)lines.push('Total orientativo (mano de obra y suministro) · Base: '+euro(v.min.base)+' – '+euro(v.max.base)+'; IVA '+rate+' %: '+euro(v.min.tax)+' – '+euro(v.max.tax)+'; total: '+euro(v.min.total)+' – '+euro(v.max.total));
+ }
+ return lines;
 }
 function renderVAT(){const target=$('vatBreakdown');target.replaceChildren();for(const line of vatLines()){const p=document.createElement('p');p.textContent=line;target.append(p);}}
 $('vatChoice').addEventListener('change',renderVAT);
@@ -336,8 +346,7 @@ $('form').addEventListener('submit',e=>{
  }
  validApprovedQuotes=approvedQuotes.filter(({result})=>result.status==='orientative_range');
  $('vatPreview').hidden=validApprovedQuotes.length===0;
- $('vatChoice').value='';renderVAT();
- renderMaterials();
+ $('vatChoice').value='';renderMaterials();renderVAT();
  requestId=null;
  $('personalRequest').open=false;
  $('contactError').textContent='';
