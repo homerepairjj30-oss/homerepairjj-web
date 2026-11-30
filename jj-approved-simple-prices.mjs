@@ -2,9 +2,9 @@
 // Cifras en euros SIN IVA: no mezclarlas con guías de mercado de alcance diferente.
 // No es presupuesto vinculante ni se cobra de forma automática.
 export const approvedSimpleJobs = Object.freeze([
-  Object.freeze({job:'Grifería',label:'Sustituir un grifo accesible',min:55,max:75,duration:'30–60 minutos',
+  Object.freeze({job:'Grifería',label:'Sustituir un grifo accesible (mano de obra)',min:40,max:40,duration:'30–60 minutos',
     includes:'Una sustitución sencilla en tomas existentes y accesibles.',
-    excludes:'Grifo, repuestos, cambios de tubería, picado, urgencias y desplazamientos extraordinarios.',
+    excludes:'Grifo, repuestos, cambios de tubería, picado, urgencias y desplazamiento.',
     qualification:'Confirmo que es cambiar UN grifo accesible, con tomas en buen estado, sin modificar tuberías.'}),
   Object.freeze({job:'Fugas',label:'Reparar una fuga visible y sencilla',min:75,max:110,duration:'1–2 horas',
     includes:'Una reparación accesible sin obra ni detección de fuga oculta.',
