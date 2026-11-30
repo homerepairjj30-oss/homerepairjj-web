@@ -43,7 +43,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <fieldset><legend>Trabajos solicitados (puedes elegir varios)</legend><div id="tasks"></div></fieldset>
 <fieldset id="approvedScopes" hidden><legend>Para valorar trabajos sencillos</legend>
 <p class="muted">Si se trata de una sustitución o reparación sencilla, confirma lo que se indica. No marques la casilla si tienes dudas o hay una complicación.</p>
-<div id="scopeChecks"></div></fieldset>
+<div id="simpleQuantities"></div><div id="scopeChecks"></div></fieldset>
 <label for="details">¿Qué necesitas exactamente? Indica medidas y cantidades</label>
 <textarea id="details" rows="4" required maxlength="1800" placeholder="Ejemplo: cambiar un grifo y pintar el techo de una habitación de 12 m². Indica superficies reales; los m² de vivienda no equivalen a m² de pared."></textarea>
 <label for="surface">Estado de las superficies o instalación</label>
@@ -77,7 +77,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <h2>2. Revisa tu solicitud</h2>
 <p id="out"></p>
 <p class="notice" id="pricingNotice">Los precios y tiempos quedan pendientes hasta verificar las tarifas y condiciones de la obra. No se inventan importes.</p>
-<section id="approvedSection" hidden aria-label="Precios orientativos propios Home Repair JJ"><h2>Orientación Home Repair JJ</h2><p class="muted">Los siguientes rangos se aplican exclusivamente a los trabajos sencillos confirmados. Son importes SIN IVA, sin suministro de materiales, no vinculantes y sujetos a revisión. No se suman automáticamente porque una visita puede agrupar varios trabajos.</p><div id="approvedList"></div><div id="vatPreview" hidden><label for="vatChoice">Simular IVA (opcional)</label><select id="vatChoice"><option value="">Ver solo precios sin IVA</option><option value="21">Ejemplo con IVA del 21 %</option><option value="10">Ejemplo con IVA del 10 % (solo si procede legalmente)</option></select><p class="muted">El tipo aplicable lo confirmará Home Repair JJ. Se muestra por intervención, sin sumar visitas ni materiales.</p><div id="vatBreakdown" aria-live="polite"></div></div></section>
+<section id="approvedSection" hidden aria-label="Precios orientativos propios Home Repair JJ"><h2>Orientación Home Repair JJ</h2><p class="muted">Los siguientes rangos se aplican exclusivamente a una unidad de cada trabajo sencillo confirmado. Para varias unidades se solicita una valoración conjunta. Son importes SIN IVA, sin suministro de materiales, no vinculantes y sujetos a revisión. No se suman automáticamente porque una visita puede agrupar varios trabajos.</p><div id="approvedList"></div><div id="vatPreview" hidden><label for="vatChoice">Simular IVA (opcional)</label><select id="vatChoice"><option value="">Ver solo precios sin IVA</option><option value="21">Ejemplo con IVA del 21 %</option><option value="10">Ejemplo con IVA del 10 % (solo si procede legalmente)</option></select><p class="muted">El tipo aplicable lo confirmará Home Repair JJ. Se muestra por intervención, sin sumar visitas ni materiales.</p><div id="vatBreakdown" aria-live="polite"></div></div></section>
 <section id="marketSection" hidden aria-label="Referencias de precios de mercado"><h2>Referencias de mercado publicadas</h2><p class="muted">Estos rangos proceden de guías públicas de 2025–2026. No son tarifas de Home Repair JJ ni un presupuesto para tu obra. Cada fuente tiene un alcance distinto y puede incluir o excluir materiales e IVA. No se suman automáticamente.</p><div id="marketList"></div><p class="muted">Los cálculos por m² requieren superficies medidas de verdad. No se suman trabajos diferentes ni se añade IVA cuando las fuentes no indican las mismas condiciones.</p></section>
 <details id="personalRequest"><summary class="action">Solicitar presupuesto personalizado</summary>
 <form id="contactForm">
@@ -123,6 +123,8 @@ const $=id=>document.getElementById(id);
 const allJobs=[...new Set(Object.values(groups).flat())];
 const selected=new Set();
 const scopeConfirmed=new Set();
+const simpleQuantities=new Map();
+const quantityFor=job=>simpleQuantities.has(job)?simpleQuantities.get(job):1;
 let visible='Todos';
 let requestId=null;
 const measuredSurfaces=new Map();
@@ -149,7 +151,7 @@ function renderTasks(){
  for(const name of names){
   const label=document.createElement('label'),c=document.createElement('input');
   c.type='checkbox';c.value=name;c.checked=selected.has(name);
-  c.addEventListener('change',()=>{if(c.checked)selected.add(name);else {selected.delete(name);scopeConfirmed.delete(name)}renderScopes()});
+  c.addEventListener('change',()=>{if(c.checked)selected.add(name);else {selected.delete(name);scopeConfirmed.delete(name);simpleQuantities.delete(name)}renderScopes()});
   label.append(c,' '+name);$('tasks').append(label);
  }
  $('chat').textContent=selected.size
@@ -158,11 +160,16 @@ function renderTasks(){
 }
 function renderScopes(){
  $('scopeChecks').replaceChildren();
+ $('simpleQuantities').replaceChildren();
  const eligible=approvedSimpleJobs.filter(r=>selected.has(r.job));
  $('approvedScopes').hidden=eligible.length===0;
  for(const r of eligible){
+  const ql=document.createElement('label'),q=document.createElement('input');
+  q.type='number';q.min='1';q.max='100';q.step='1';q.required=true;q.value=String(quantityFor(r.job)??'');
+  ql.append('Cantidad de '+r.job.toLowerCase()+' (unidades) ',q);$('simpleQuantities').append(ql);
   const l=document.createElement('label'),c=document.createElement('input');
-  c.type='checkbox';c.checked=scopeConfirmed.has(r.job);
+  c.type='checkbox';c.checked=scopeConfirmed.has(r.job)&&quantityFor(r.job)===1;c.disabled=quantityFor(r.job)!==1;l.hidden=c.disabled;
+  q.addEventListener('input',()=>{simpleQuantities.set(r.job,q.value===''?null:Number(q.value));if(quantityFor(r.job)!==1){scopeConfirmed.delete(r.job);c.checked=false;}c.disabled=quantityFor(r.job)!==1;l.hidden=c.disabled;});
   c.addEventListener('change',()=>{if(c.checked)scopeConfirmed.add(r.job);else scopeConfirmed.delete(r.job)});
   l.append(c,' '+r.qualification);$('scopeChecks').append(l);
  }
@@ -192,7 +199,7 @@ $('form').addEventListener('submit',e=>{
   ?'Importe orientativo sin IVA: '+(calc.base/100).toFixed(2)+' €; IVA: '+(calc.tax/100).toFixed(2)+' €; total: '+(calc.total/100).toFixed(2)+' €'
   :'Precio, IVA y duración: pendientes de valoración técnica y tarifas autorizadas.';
  const approvedQuotes=approvedSimpleJobs.filter(row=>selected.has(row.job)).map(row=>({
-  row,result:approvedSimpleQuote(row.job,{
+  row,result:quantityFor(row.job)!==1?{status:'requires_group_quote',price:null,reason:'Varias unidades en una misma solicitud: se valorará el conjunto sin duplicar desplazamientos.'}:approvedSimpleQuote(row.job,{
    surface:condition,scopeConfirmed:scopeConfirmed.has(row.job),
    localAreaConfirmed:$('localArea').checked,extraWork:$('extraWork').checked
   })
@@ -203,6 +210,8 @@ $('form').addEventListener('submit',e=>{
    :row.label+': pendiente de valoración. '+result.reason);
  const summary=[
   'SOLICITUD · HOME REPAIR JJ','Trabajos:',...tasks.map(t=>'• '+t),
+  ...approvedQuotes.map(({row})=>'Cantidad de '+row.job.toLowerCase()+': '+quantityFor(row.job)+' unidad(es).'),
+  ...(tasks.length>1||approvedQuotes.some(({row})=>quantityFor(row.job)>1)?['Varios trabajos o unidades: solicitar valoración conjunta; no sumar visitas ni precios automáticamente.']:[]),
   'Descripción y medidas: '+detail,
   'Estado declarado: '+condition,
   'Localidad: '+town,
@@ -214,12 +223,12 @@ $('form').addEventListener('submit',e=>{
   'Esta solicitud no constituye presupuesto cerrado ni oferta contractual.'
  ].join('\n');
  $('out').textContent=summary;
- $('pricingNotice').textContent=estimateText;
+ $('pricingNotice').textContent=approvedQuotes.some(({result})=>result.status==='orientative_range')?'Consulta los importes y tiempos orientativos por intervención. Los trabajos sin tarifa confirmada requieren valoración individual.':estimateText;
  $('approvedList').replaceChildren();
  $('approvedSection').hidden=approvedQuotes.length===0;
  for(const {row,result} of approvedQuotes){
   const card=document.createElement('article');card.className='notice';
-  const heading=document.createElement('strong');heading.textContent=row.label;
+  const heading=document.createElement('strong');heading.textContent=quantityFor(row.job)===1?row.label:row.job+' · '+quantityFor(row.job)+' unidades';
   const price=document.createElement('p');price.textContent=result.status==='orientative_range'
    ?row.min+'–'+row.max+' € SIN IVA · materiales aparte. '+(row.job==='Enchufes'?'Desplazamiento habitual incluido. ':'')+'Orientativo, pendiente de comprobación.'
    :result.reason||'Requiere valoración individual.';
