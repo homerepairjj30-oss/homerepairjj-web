@@ -44,6 +44,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <fieldset id="approvedScopes" hidden><legend>Para valorar trabajos sencillos</legend>
 <p class="muted">Si se trata de una sustitución o reparación sencilla, confirma lo que se indica. No marques la casilla si tienes dudas o hay una complicación.</p>
 <div id="simpleQuantities"></div><div id="scopeChecks"></div></fieldset>
+<fieldset id="workMeasures" hidden><legend>Medidas y cantidades de la obra</legend><p class="muted">Indica solo las medidas que conozcas; si no las sabes, déjalas en blanco. Se incluirán en la solicitud.</p><div id="workMeasureFields"></div></fieldset>
 <label for="details">¿Qué necesitas exactamente? Indica medidas y cantidades</label>
 <textarea id="details" rows="4" required maxlength="1800" placeholder="Ejemplo: cambiar un grifo y pintar el techo de una habitación de 12 m². Indica superficies reales; los m² de vivienda no equivalen a m² de pared."></textarea>
 <label for="surface">Estado de las superficies o instalación</label>
@@ -112,7 +113,7 @@ import {approvedSimpleJobs,approvedSimpleQuote,simulateApprovedVAT} from './jj-a
 // Seguridad comercial: sin autorización expresa NO hay tarifas expuestas públicamente.
 const catalog={version:'pending-verification',rates:[]};
 const groups={
- 'Baño':['Cambiar váter','Cambiar plato de ducha','Mampara','Alicatado','Fontanería','Reforma completa'],
+ 'Baño':['Cambiar váter','Cambiar plato de ducha','Mampara','Alicatado','Fontanería','Retirar bañera','Demolición de alicatado','Impermeabilizar ducha','Mueble y lavabo','Techo de baño','Reforma completa'],
  'Fontanería':['Grifería','Fugas','Instalación de agua','Desagües'],
  'Electricidad':['Iluminación','Enchufes','Instalación eléctrica'],
  'Pintura y pladur':['Pintar paredes','Pintar techos','Pladur'],
@@ -124,6 +125,38 @@ const allJobs=[...new Set(Object.values(groups).flat())];
 const selected=new Set();
 const scopeConfirmed=new Set();
 const simpleQuantities=new Map();
+const workMeasurements=new Map();
+const measureSpecs={
+ 'Alicatado':['Superficie real a alicatar','m²',500],
+ 'Demolición de alicatado':['Superficie a retirar','m²',500],
+ 'Impermeabilizar ducha':['Superficie a impermeabilizar','m²',500],
+ 'Pintar techos':['Superficie de techo a pintar','m²',500],
+ 'Pladur':['Superficie de pladur','m²',500],
+ 'Techo de baño':['Superficie del techo de baño','m²',500],
+ 'Retirar suelo':['Superficie de suelo a retirar','m²',500],
+ 'Rodapiés':['Longitud de rodapié','m lineales',500],
+ 'Puertas':['Cantidad de puertas','unidades',100],
+ 'Ventanas':['Cantidad de ventanas','unidades',100],
+ 'Iluminación':['Cantidad de puntos de luz','unidades',100],
+ 'Aire acondicionado':['Cantidad de equipos','unidades',100],
+ 'Cambiar váter':['Cantidad de váteres','unidades',100],
+ 'Cambiar plato de ducha':['Cantidad de platos','unidades',100],
+ 'Mampara':['Cantidad de mamparas','unidades',100],
+ 'Retirar bañera':['Cantidad de bañeras','unidades',100],
+ 'Mueble y lavabo':['Cantidad de muebles y lavabos','unidades',100],
+ 'Reforma completa':['Superficie de suelo del baño (no de paredes)','m²',500]
+};
+function renderWorkMeasures(){
+ const target=$('workMeasureFields');target.replaceChildren();
+ const jobs=Object.keys(measureSpecs).filter(job=>selected.has(job));
+ $('workMeasures').hidden=jobs.length===0;
+ for(const job of jobs){
+  const [name,unit,max]=measureSpecs[job];const label=document.createElement('label'),input=document.createElement('input');
+  input.type='number';input.min=unit==='unidades'?'1':'0.01';input.max=String(max);input.step=unit==='unidades'?'1':'0.01';input.value=workMeasurements.get(job)??'';
+  label.append(name+' ('+unit+') ',input);target.append(label);
+  input.addEventListener('input',()=>{if(input.value!==''&&input.validity.valid)workMeasurements.set(job,input.value);else workMeasurements.delete(job);});
+ }
+}
 const quantityFor=job=>simpleQuantities.has(job)?simpleQuantities.get(job):1;
 let visible='Todos';
 let requestId=null;
@@ -151,7 +184,7 @@ function renderTasks(){
  for(const name of names){
   const label=document.createElement('label'),c=document.createElement('input');
   c.type='checkbox';c.value=name;c.checked=selected.has(name);
-  c.addEventListener('change',()=>{if(c.checked)selected.add(name);else {selected.delete(name);scopeConfirmed.delete(name);simpleQuantities.delete(name)}renderScopes()});
+  c.addEventListener('change',()=>{if(c.checked)selected.add(name);else {selected.delete(name);scopeConfirmed.delete(name);simpleQuantities.delete(name);workMeasurements.delete(name)}renderScopes();renderWorkMeasures()});
   label.append(c,' '+name);$('tasks').append(label);
  }
  $('chat').textContent=selected.size
@@ -174,7 +207,7 @@ function renderScopes(){
   l.append(c,' '+r.qualification);$('scopeChecks').append(l);
  }
 }
-renderCategories();renderTasks();renderScopes();
+renderCategories();renderTasks();renderScopes();renderWorkMeasures();
 $('form').addEventListener('input',()=>{$('result').hidden=true;});
 $('form').addEventListener('change',()=>{$('result').hidden=true;});
 const conditionsNeedingVisit=new Set(['Grietas o desconchados','Humedad o moho','Desniveles o irregularidades','No lo sé']);
@@ -212,6 +245,8 @@ $('form').addEventListener('submit',e=>{
   'SOLICITUD · HOME REPAIR JJ','Trabajos:',...tasks.map(t=>'• '+t),
   ...approvedQuotes.map(({row})=>'Cantidad de '+row.job.toLowerCase()+': '+quantityFor(row.job)+' unidad(es).'),
   ...(tasks.length>1||approvedQuotes.some(({row})=>quantityFor(row.job)>1)?['Varios trabajos o unidades: solicitar valoración conjunta; no sumar visitas ni precios automáticamente.']:[]),
+  ...[...workMeasurements].filter(([job])=>selected.has(job)).map(([job,value])=>job+': '+value+' '+measureSpecs[job][1]+' declarados por el cliente.'),
+  ...(tasks.includes('Reforma completa')?['Reforma integral: las partidas seleccionadas pueden formar parte de la misma obra; confirmar alcance sin duplicarlas.']:[]),
   'Descripción y medidas: '+detail,
   'Estado declarado: '+condition,
   'Localidad: '+town,
@@ -269,7 +304,7 @@ $('form').addEventListener('submit',e=>{
     label.append(input);card.append(label);
     update();
   }else{
-    const q=quote(1);
+    const q=quote(quantityFor(ref.job));
     guidance.textContent=q.status==='market_reference_only'
       ?'Servicio de referencia: '+q.price.min.toFixed(2)+'–'+q.price.max.toFixed(2)+' €. Requiere comprobar alcance, material e IVA.'
       :q.reason||'Pendiente de visita.';
