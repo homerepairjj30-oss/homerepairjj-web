@@ -131,6 +131,17 @@ const simpleQuantities=new Map();
 const workMeasurements=new Map();
 const measureSpecs={
  ...detailedMeasures,
+ 'Instalar aire acondicionado split':['Cantidad de equipos','unidades',100],
+ 'Desmontar equipo de aire acondicionado':['Cantidad de equipos','unidades',100],
+ 'Limpiar filtros de aire acondicionado':['Cantidad de equipos','unidades',100],
+ 'Purgar radiadores':['Cantidad de radiadores','unidades',100],
+ 'Sustituir ventana':['Cantidad de ventanas','unidades',100],
+ 'Instalar cerramiento':['Superficie del cerramiento','m²',500],
+ 'Sellar juntas de ventana':['Longitud de juntas','m lineales',500],
+ 'Reforma integral de cocina':['Superficie de suelo de cocina','m²',500],
+ 'Reforma integral de vivienda':['Superficie de vivienda','m²',500],
+ 'Carga y movimiento de escombro':['Horas estimadas','horas',500],
+ 'Limpieza y repaso por horas':['Horas estimadas','horas',500],
  'Colocar parquet SPC':['Superficie real de parquet SPC a instalar','m²',500],
  'Retirar rodapié':['Longitud de rodapié a retirar','m lineales',500],
  'Cambiar bañera por plato y mampara':['Cantidad de cambios de bañera','unidades',100],
@@ -208,7 +219,7 @@ const materialRates={
 };
 let materialEstimate={amount:0,pending:[],covered:[]};
 function calculateMaterials(){
- const result={amount:0,pending:[],covered:[]};
+ const result={amount:0,pending:[],covered:[],lines:[]};
  if($('own').checked)return result;
  const full=selected.has('Reforma completa'),conversion=selected.has('Cambiar bañera por plato y mampara');
  if(full){result.pending.push('Reforma completa: confirmar medidas, alcance y calidades para calcular el suministro global.');return result;}
@@ -219,7 +230,9 @@ function calculateMaterials(){
   if(!rate){result.pending.push(job+': suministro pendiente de valoración.');continue;}
   const q=Number(rate.simple?quantityFor(job):workMeasurements.get(job));
   if(!Number.isFinite(q)||q<=0){result.pending.push(job+': indicar medida o cantidad.');continue;}
-  result.amount+=Math.ceil(Math.max(rate.min||0,q*rate.amount)/5-1e-8)*500;
+  const lineAmount=Math.ceil(Math.max(rate.min||0,q*rate.amount)/5-1e-8)*500;
+  result.amount+=lineAmount;
+  result.lines.push({job,amount:lineAmount});
   result.covered.push(job);
  }
  return result;
@@ -229,7 +242,7 @@ function renderMaterials(){
  const target=$('materialList');target.replaceChildren();
  $('materialSection').hidden=$('own').checked;
  const {amount,pending,covered}=materialEstimate;
- if(covered.length){const p=document.createElement('p');p.textContent='Trabajos considerados: '+covered.join(', ')+'.';target.append(p);}
+ for(const line of materialEstimate.lines){const p=document.createElement('p');p.textContent=(line.job==='Cambiar váter'?'Váter':line.job)+': '+euro(line.amount);target.append(p);}
  for(const reason of [...new Set(pending)]){const p=document.createElement('p');p.className='muted';p.textContent=reason;target.append(p);}
  $('materialTotal').textContent=amount?(pending.length?'Previsión parcial de suministro SIN IVA: ':'Previsión global de suministro SIN IVA: ')+euro(amount)+(pending.length?' · quedan partidas por valorar.':' · pendiente de confirmación.'):'Previsión de suministro pendiente de valoración.';
 }
@@ -261,7 +274,7 @@ function renderTasks(){
  const query=norm($('jobSearch').value.trim());
  const names=query?allJobs.filter(name=>query.split(/\s+/).every(term=>norm(name).includes(term))):visible==='Todos'?basicJobs:visible==='Catálogo completo'?allJobs:groups[visible];
  $('jobSearchStatus').textContent=query?names.length+' trabajos encontrados.':visible==='Catálogo completo'?allJobs.length+' trabajos disponibles. Usa el buscador para filtrar.':'Puedes buscar en todo el catálogo aunque no aparezca en esta categoría.';
- for(const name of names){
+ for(const name of [...new Set([...selected,...names])]){
   const label=document.createElement('label'),c=document.createElement('input');
   c.type='checkbox';c.value=name;c.checked=selected.has(name);
   c.addEventListener('change',()=>{if(c.checked)selected.add(name);else {selected.delete(name);scopeConfirmed.delete(name);simpleQuantities.delete(name);workMeasurements.delete(name)}renderScopes();renderWorkMeasures()});
@@ -369,7 +382,7 @@ $('contactForm').addEventListener('submit',e=>{
  if(!requestId){if(!globalThis.crypto?.randomUUID){$('contactError').textContent='No se pudo preparar una referencia segura. Usa Contacto.';return;}requestId=crypto.randomUUID();}
  const fiscalLines=vatLines();
  const mats=materialEstimate;
- const materialSummary=$('own').checked?'\n\nMateriales aportados por el cliente.':'\n\nPrevisión de suministro SIN IVA: '+(mats.amount?euro(mats.amount)+(mats.pending.length?' (parcial)':' (global)'):'pendiente de valoración')+'\n'+(mats.covered.length?'Trabajos considerados: '+mats.covered.join(', ')+'.\n':'')+mats.pending.join('\n')+'\nImporte orientativo sujeto a confirmación de alcance y calidades.';
+ const materialSummary=$('own').checked?'\n\nMateriales aportados por el cliente.':'\n\nPrevisión de suministro SIN IVA: '+(mats.amount?euro(mats.amount)+(mats.pending.length?' (parcial)':' (global)'):'pendiente de valoración')+'\n'+(mats.lines?.length?mats.lines.map(line=>(line.job==='Cambiar váter'?'Váter':line.job)+': '+euro(line.amount)).join('\n')+'\n':'')+mats.pending.join('\n')+'\nImporte orientativo sujeto a confirmación de alcance y calidades.';
  const contactSummary=$('out').textContent+materialSummary+(fiscalLines.length?'\n\nSimulación de IVA, tipo aplicable pendiente de confirmar:\n'+fiscalLines.join('\n'):'');
  const result=personalRequestLinks({requestId,summary:contactSummary,name:$('customerName').value,phone:$('customerPhone').value,email:$('customerEmail').value,consent:$('contactConsent').checked});
  if(!result.ok){$('contactError').textContent=result.error;return;}
