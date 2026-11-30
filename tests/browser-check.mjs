@@ -88,7 +88,7 @@ try{
   await page.locator('#tasks input[value="Retirar rodapié"]').check();
   await page.getByRole('spinbutton',{name:'Superficie real de parquet SPC a instalar (m²)'}).fill('40');
   await page.getByRole('spinbutton',{name:'Longitud de rodapié a retirar (m lineales)'}).fill('30');
-  await page.getByRole('checkbox',{name:'Confirmo que el SPC lo aporta el cliente y la base está preparada y nivelada.'}).check();
+  await page.getByRole('checkbox',{name:'Confirmo que el SPC se presupuesta aparte y la base está preparada y nivelada.'}).check();
   await page.getByRole('checkbox',{name:'Confirmo que solo se trata de retirar el rodapié existente, sin reparación de paredes.'}).check();
   await page.locator('#details').fill('Colocar SPC y retirar rodapié');
   await page.locator('#form button[type=submit]').click();
@@ -96,6 +96,20 @@ try{
   assert.match(await page.locator('#approvedList').innerText(),/45 € SIN IVA/);
   await page.locator('#vatChoice').selectOption('21');
   assert.match(await page.locator('#vatBreakdown').innerText(),/726,00 €/);
+  assert.match(await page.locator('#materialTotal').innerText(),/1.000,00 €/);
+  assert.equal(await page.getByText('Referencia de proveedor',{exact:true}).count(),0);
+  await page.locator('#edit').click();
+  await page.locator('#tasks input[value="Colocar parquet SPC"]').uncheck();
+  await page.locator('#tasks input[value="Retirar rodapié"]').uncheck();
+  await page.locator('#tasks input[value="Cambiar váter"]').check();
+  await page.getByRole('spinbutton',{name:'Cantidad de váteres (unidades)'}).fill('1');
+  await page.locator('#details').fill('Cambiar un váter');
+  await page.locator('#form button[type=submit]').click();
+  assert.match(await page.locator('#materialTotal').innerText(),/220,00 €/);
+  await page.locator('#edit').click();
+  await page.locator('#own').check();
+  await page.locator('#form button[type=submit]').click();
+  assert.equal(await page.locator('#materialSection').isVisible(),false);
   assert.deepEqual(errors,[]);
   await page.close();
  }
