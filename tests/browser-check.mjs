@@ -110,6 +110,19 @@ try{
   await page.locator('#own').check();
   await page.locator('#form button[type=submit]').click();
   assert.equal(await page.locator('#materialSection').isVisible(),false);
+  await page.locator('#edit').click();
+  await page.locator('#tasks input[value="Cambiar váter"]').uncheck();
+  await page.locator('#jobSearch').fill('cisterna');
+  await page.locator('#tasks input[value="Cambiar pulsador de cisterna"]').check();
+  await page.getByRole('spinbutton',{name:'Medida o cantidad · Cambiar pulsador de cisterna (unidades)'}).fill('2');
+  await page.locator('#jobSearch').fill('persiana');
+  await page.locator('#tasks input[value="Cambio de cinta de persiana"]').check();
+  await page.getByRole('spinbutton',{name:'Medida o cantidad · Cambio de cinta de persiana (unidades)'}).fill('1');
+  await page.locator('#details').fill('Reparar cisterna y persiana');
+  await page.locator('#form button[type=submit]').click();
+  assert.match(await page.locator('#out').innerText(),/Cambiar pulsador de cisterna: 2 unidades/);
+  assert.match(await page.locator('#out').innerText(),/Cambio de cinta de persiana: 1 unidades/);
+  assert.equal(await page.locator('#approvedSection').isVisible(),false);
   assert.deepEqual(errors,[]);
   await page.close();
  }
