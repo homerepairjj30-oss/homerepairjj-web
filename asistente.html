@@ -78,7 +78,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <h2>2. Revisa tu solicitud</h2>
 <p id="out"></p>
 <p class="notice" id="pricingNotice">Los precios y tiempos quedan pendientes hasta verificar las tarifas y condiciones de la obra. No se inventan importes.</p>
-<section id="approvedSection" hidden aria-label="Precios orientativos propios Home Repair JJ"><h2>Orientación Home Repair JJ</h2><p class="muted">Los siguientes rangos se aplican exclusivamente a una unidad de cada trabajo sencillo confirmado. Para varias unidades se solicita una valoración conjunta. Son importes SIN IVA, sin suministro de materiales, no vinculantes y sujetos a revisión. No se suman automáticamente porque una visita puede agrupar varios trabajos.</p><div id="approvedList"></div><div id="vatPreview" hidden><label for="vatChoice">Simular IVA (opcional)</label><select id="vatChoice"><option value="">Ver solo precios sin IVA</option><option value="21">Ejemplo con IVA del 21 %</option><option value="10">Ejemplo con IVA del 10 % (solo si procede legalmente)</option></select><p class="muted">El tipo aplicable lo confirmará Home Repair JJ. Se muestra por intervención, sin sumar visitas ni materiales.</p><div id="vatBreakdown" aria-live="polite"></div></div></section>
+<section id="approvedSection" hidden aria-label="Precios orientativos propios Home Repair JJ"><h2>Orientación Home Repair JJ</h2><p class="muted">Los importes corresponden al alcance confirmado de cada partida. Los trabajos por superficie o longitud se calculan según la medida indicada. Para varias intervenciones se solicita valoración conjunta. Son importes SIN IVA, sin suministro de materiales, no vinculantes y sujetos a revisión. No se suman automáticamente porque una visita puede agrupar varios trabajos.</p><div id="approvedList"></div><div id="vatPreview" hidden><label for="vatChoice">Simular IVA (opcional)</label><select id="vatChoice"><option value="">Ver solo precios sin IVA</option><option value="21">Ejemplo con IVA del 21 %</option><option value="10">Ejemplo con IVA del 10 % (solo si procede legalmente)</option></select><p class="muted">El tipo aplicable lo confirmará Home Repair JJ. Se muestra por intervención, sin sumar visitas ni materiales.</p><div id="vatBreakdown" aria-live="polite"></div></div></section>
 
 <details id="personalRequest"><summary class="action">Solicitar presupuesto personalizado</summary>
 <form id="contactForm">
@@ -111,11 +111,11 @@ import {approvedSimpleJobs,approvedSimpleQuote,simulateApprovedVAT} from './jj-a
 // Seguridad comercial: sin autorización expresa NO hay tarifas expuestas públicamente.
 const catalog={version:'pending-verification',rates:[]};
 const groups={
- 'Baño':['Cambiar váter','Cambiar plato de ducha','Mampara','Alicatado','Fontanería','Retirar bañera','Demolición de alicatado','Impermeabilizar ducha','Mueble y lavabo','Techo de baño','Reforma completa'],
+ 'Baño':['Cambiar váter','Cambiar plato de ducha','Cambiar bañera por plato y mampara','Mampara','Alicatado','Fontanería','Retirar bañera','Demolición de alicatado','Impermeabilizar ducha','Mueble y lavabo','Techo de baño','Reforma completa'],
  'Fontanería':['Grifería','Fugas','Instalación de agua','Desagües'],
  'Electricidad':['Iluminación','Enchufes','Instalación eléctrica'],
  'Pintura y pladur':['Pintar paredes','Pintar techos','Pladur'],
- 'Parquet y suelos':['Colocar suelo','Rodapiés','Retirar suelo'],
+ 'Parquet y suelos':['Colocar suelo','Colocar parquet SPC','Rodapiés','Retirar rodapié','Retirar suelo'],
  'Otros trabajos':['Aire acondicionado','Puertas','Ventanas','Otro']
 };
 const $=id=>document.getElementById(id);
@@ -125,6 +125,9 @@ const scopeConfirmed=new Set();
 const simpleQuantities=new Map();
 const workMeasurements=new Map();
 const measureSpecs={
+ 'Colocar parquet SPC':['Superficie real de parquet SPC a instalar','m²',500],
+ 'Retirar rodapié':['Longitud de rodapié a retirar','m lineales',500],
+ 'Cambiar bañera por plato y mampara':['Cantidad de cambios de bañera','unidades',100],
  'Pintar paredes':['Superficie real de pared a pintar','m²',500],
  'Colocar suelo':['Superficie real de suelo a instalar','m²',500],
  'Alicatado':['Superficie real a alicatar','m²',500],
@@ -146,6 +149,25 @@ const measureSpecs={
  'Mueble y lavabo':['Cantidad de muebles y lavabos','unidades',100],
  'Reforma completa':['Superficie de suelo del baño (no de paredes)','m²',500]
 };
+const approvedMeasuredRates={
+ 'Colocar parquet SPC':{rate:15,unit:'m²',includes:'Colocación de SPC sobre base preparada, sin nivelación, retirada ni rodapié.',excludes:'Suministro de pavimento, preparación de base, remates y desplazamiento.',qualification:'Confirmo que el SPC lo aporta el cliente y la base está preparada y nivelada.',perDay:[12,20]},
+ 'Retirar rodapié':{rate:1.5,unit:'m lineales',includes:'Retirada de rodapié accesible.',excludes:'Reparación de paredes, gestión de escombros y desplazamiento.',qualification:'Confirmo que solo se trata de retirar el rodapié existente, sin reparación de paredes.',perDay:[25,50]},
+ 'Mampara':{rate:150,unit:'unidad',includes:'Instalación de una mampara sencilla en ducha preparada.',excludes:'Mampara, retirada de mampara previa, obra, modificaciones y desplazamiento.',qualification:'Confirmo que aporto la mampara y que la ducha está preparada para instalarla.',duration:'2–4 horas'},
+ 'Cambiar bañera por plato y mampara':{rate:650,unit:'trabajo',includes:'Retirada de bañera y montaje de plato y mampara aportados por el cliente, sin alicatado.',excludes:'Materiales, alicatado, modificaciones especiales, gestión de escombros y desplazamiento.',qualification:'Confirmo que aporto plato y mampara y solicito el cambio sin alicatado; las conexiones y el alcance deben verificarse.',duration:'2–3 jornadas orientativas, más secados si proceden'}
+};
+function measuredQuote(job,condition,extra){
+ const rate=approvedMeasuredRates[job],q=Number(workMeasurements.get(job));
+ const row={job,label:job,includes:rate.includes,excludes:rate.excludes,rate:rate.rate,unit:rate.unit};
+ const pending=reason=>({row,result:{status:'requires_visit',price:null,reason}});
+ if(extra||!['Buen estado aparente','No aplica'].includes(condition)||!$('localArea').checked)return pending('Requiere confirmar el estado y las condiciones de la visita.');
+ if(!scopeConfirmed.has(job))return pending('Confirma las condiciones del servicio para calcular la partida.');
+ if(!Number.isFinite(q)||q<=0||q>measureSpecs[job][2]||((rate.unit==='unidad'||rate.unit==='trabajo')&&q!==1))return pending('Indica una medida válida o solicita valoración conjunta para varias unidades.');
+ if(selected.has('Cambiar bañera por plato y mampara')&&['Mampara','Cambiar bañera por plato y mampara'].includes(job)&&['Mampara','Retirar bañera','Cambiar plato de ducha','Reforma completa'].some(x=>selected.has(x)))return pending('Hay partidas de baño que pueden solaparse; confirmar el alcance conjunto.');
+ if(selected.has('Colocar suelo')&&job==='Colocar parquet SPC')return pending('Confirma si las dos opciones de suelo corresponden a la misma superficie.');
+ const amount=Math.round(rate.rate*q*100)/100;
+ const duration=rate.duration??('aprox. '+Math.max(1,Math.ceil(q/rate.perDay[1]))+'–'+Math.max(1,Math.ceil(q/rate.perDay[0]))+' jornadas (una jornada de 8 h)');
+ return {row,result:{status:'orientative_range',price:{min:amount,max:amount,vatIncluded:false},duration,quantity:q}};
+}
 function renderWorkMeasures(){
  const target=$('workMeasureFields');target.replaceChildren();
  const jobs=Object.keys(measureSpecs).filter(job=>selected.has(job));
@@ -155,6 +177,7 @@ function renderWorkMeasures(){
   input.type='number';input.min=unit==='unidades'?'1':'0.01';input.max=String(max);input.step=unit==='unidades'?'1':'0.01';input.value=workMeasurements.get(job)??'';
   label.append(name+' ('+unit+') ',input);target.append(label);
   input.addEventListener('input',()=>{if(input.value!==''&&input.validity.valid)workMeasurements.set(job,input.value);else workMeasurements.delete(job);});
+  if(approvedMeasuredRates[job]){const info=document.createElement('p');info.className='muted';info.textContent='Tarifa orientativa: '+approvedMeasuredRates[job].rate.toLocaleString('es-ES')+' €/'+approvedMeasuredRates[job].unit+' sin IVA, materiales y desplazamiento aparte.';target.append(info);const scope=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=scopeConfirmed.has(job);check.addEventListener('change',()=>{if(check.checked)scopeConfirmed.add(job);else scopeConfirmed.delete(job)});scope.append(check,' '+approvedMeasuredRates[job].qualification);target.append(scope);}
  }
 }
 const quantityFor=job=>simpleQuantities.has(job)?simpleQuantities.get(job):1;
@@ -230,20 +253,21 @@ $('form').addEventListener('submit',e=>{
  const estimateText=calc.status==='estimate'
   ?'Importe orientativo sin IVA: '+(calc.base/100).toFixed(2)+' €; IVA: '+(calc.tax/100).toFixed(2)+' €; total: '+(calc.total/100).toFixed(2)+' €'
   :'Precio, IVA y duración: pendientes de valoración técnica y tarifas autorizadas.';
- const approvedQuotes=approvedSimpleJobs.filter(row=>selected.has(row.job)).map(row=>({
+ const simpleQuotes=approvedSimpleJobs.filter(row=>selected.has(row.job)).map(row=>({
   row,result:quantityFor(row.job)!==1?{status:'requires_group_quote',price:null,reason:'Varias unidades en una misma solicitud: se valorará el conjunto sin duplicar desplazamientos.'}:approvedSimpleQuote(row.job,{
    surface:condition,scopeConfirmed:scopeConfirmed.has(row.job),
    localAreaConfirmed:$('localArea').checked,extraWork:$('extraWork').checked
   })
  }));
+ const approvedQuotes=[...simpleQuotes,...Object.keys(approvedMeasuredRates).filter(job=>selected.has(job)).map(job=>measuredQuote(job,condition,visit))];
  const approvedSummary=approvedQuotes.map(({row,result})=>
   result.status==='orientative_range'
-   ?row.label+': '+result.price.min+'–'+result.price.max+' € SIN IVA, materiales aparte. '+(row.job==='Enchufes'?'Desplazamiento habitual incluido. ':'')+'Duración orientativa: '+result.duration+' de trabajo efectivo, sin desplazamiento ni imprevistos (estimación sujeta a revisión).'
+   ?row.label+': '+(result.price.min===result.price.max?result.price.min:result.price.min+'–'+result.price.max)+' € SIN IVA, materiales aparte. '+(row.job==='Enchufes'?'Desplazamiento habitual incluido. ':row.rate?'Desplazamiento aparte. ':'')+'Duración orientativa: '+result.duration+' de trabajo efectivo, sin desplazamiento ni imprevistos (estimación sujeta a revisión).'
    :row.label+': pendiente de valoración. '+result.reason);
  const summary=[
   'SOLICITUD · HOME REPAIR JJ','Trabajos:',...tasks.map(t=>'• '+t),
-  ...approvedQuotes.map(({row})=>'Cantidad de '+row.job.toLowerCase()+': '+quantityFor(row.job)+' unidad(es).'),
-  ...(tasks.length>1||approvedQuotes.some(({row})=>quantityFor(row.job)>1)?['Varios trabajos o unidades: solicitar valoración conjunta; no sumar visitas ni precios automáticamente.']:[]),
+  ...simpleQuotes.map(({row})=>'Cantidad de '+row.job.toLowerCase()+': '+quantityFor(row.job)+' unidad(es).'),
+  ...(tasks.length>1||simpleQuotes.some(({row})=>quantityFor(row.job)>1)?['Varios trabajos o unidades: solicitar valoración conjunta; no sumar visitas ni precios automáticamente.']:[]),
   ...[...workMeasurements].filter(([job])=>selected.has(job)).map(([job,value])=>job+': '+value+' '+measureSpecs[job][1]+' declarados por el cliente.'),
   ...(tasks.includes('Reforma completa')?['Reforma integral: las partidas seleccionadas pueden formar parte de la misma obra; confirmar alcance sin duplicarlas.']:[]),
   'Descripción y medidas: '+detail,
@@ -262,9 +286,9 @@ $('form').addEventListener('submit',e=>{
  $('approvedSection').hidden=approvedQuotes.length===0;
  for(const {row,result} of approvedQuotes){
   const card=document.createElement('article');card.className='notice';
-  const heading=document.createElement('strong');heading.textContent=quantityFor(row.job)===1?row.label:row.job+' · '+quantityFor(row.job)+' unidades';
+  const heading=document.createElement('strong');heading.textContent=row.rate?row.label:quantityFor(row.job)===1?row.label:row.job+' · '+quantityFor(row.job)+' unidades';
   const price=document.createElement('p');price.textContent=result.status==='orientative_range'
-   ?row.min+'–'+row.max+' € SIN IVA · materiales aparte. '+(row.job==='Enchufes'?'Desplazamiento habitual incluido. ':'')+'Orientativo, pendiente de comprobación.'
+   ?(result.price.min===result.price.max?result.price.min:result.price.min+'–'+result.price.max)+' € SIN IVA · materiales aparte. '+(row.job==='Enchufes'?'Desplazamiento habitual incluido. ':row.rate?'Desplazamiento aparte. ':'')+'Orientativo, pendiente de comprobación.'
    :result.reason||'Requiere valoración individual.';
   const scope=document.createElement('p');scope.className='muted';
   scope.textContent='Incluye: '+row.includes+' No incluye: '+row.excludes;
