@@ -54,6 +54,22 @@ try{
   assert.match(new URL(urls[0]).searchParams.get('text'),/Pintar paredes: 12\.5 m² declarados por el cliente/);
   await page.locator('#edit').click();
   assert.equal(await page.locator('#result').isVisible(),false);
+  await page.locator('#tasks input[value="Grifería"]').uncheck();
+  await page.locator('#tasks input[value="Pintar paredes"]').uncheck();
+  await page.locator('#tasks input[value="Enchufes"]').check();
+  await page.locator('#simpleQuantities input').fill('5');
+  await page.locator('#details').fill('Cambiar cinco enchufes existentes');
+  await page.locator('#form button[type=submit]').click();
+  assert.match(await page.locator('#out').innerText(),/Cantidad de enchufes: 5 unidad/);
+  assert.match(await page.locator('#approvedList').innerText(),/sin duplicar desplazamientos/);
+  assert.equal(await page.locator('#vatPreview').isVisible(),false);
+  await page.locator('#edit').click();
+  await page.locator('#simpleQuantities input').fill('1');
+  await page.locator('#scopeChecks input').check();
+  await page.locator('#details').fill('Cambiar un enchufe existente');
+  await page.locator('#form button[type=submit]').click();
+  assert.match(await page.locator('#approvedList').innerText(),/35–45/);
+  assert.match(await page.locator('#approvedList').innerText(),/15–30 minutos/);
   assert.deepEqual(errors,[]);
   await page.close();
  }
