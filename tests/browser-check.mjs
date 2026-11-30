@@ -96,7 +96,7 @@ try{
   assert.match(await page.locator('#approvedList').innerText(),/45 € SIN IVA/);
   await page.locator('#vatChoice').selectOption('21');
   assert.match(await page.locator('#vatBreakdown').innerText(),/726,00 €/);
-  assert.match(await page.locator('#materialTotal').innerText(),/1.000,00 €/);
+  assert.match(await page.locator('#materialTotal').innerText(),/1[.\u00a0\u202f]?000,00 €/);
   assert.equal(await page.getByText('Referencia de proveedor',{exact:true}).count(),0);
   await page.locator('#edit').click();
   await page.locator('#tasks input[value="Colocar parquet SPC"]').uncheck();
