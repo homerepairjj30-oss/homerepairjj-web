@@ -1,18 +1,18 @@
-// ÚNICAS franjas comerciales autorizadas por el titular (28/11/2026).
+// ÚNICAS franjas comerciales autorizadas por el titular (actualizadas el 30/11/2026).
 // Cifras en euros SIN IVA: no mezclarlas con guías de mercado de alcance diferente.
 // No es presupuesto vinculante ni se cobra de forma automática.
 export const approvedSimpleJobs = Object.freeze([
-  Object.freeze({job:'Grifería',label:'Sustituir un grifo accesible',min:55,max:75,
+  Object.freeze({job:'Grifería',label:'Sustituir un grifo accesible',min:55,max:75,duration:'30–60 minutos',
     includes:'Una sustitución sencilla en tomas existentes y accesibles.',
     excludes:'Grifo, repuestos, cambios de tubería, picado, urgencias y desplazamientos extraordinarios.',
     qualification:'Confirmo que es cambiar UN grifo accesible, con tomas en buen estado, sin modificar tuberías.'}),
-  Object.freeze({job:'Fugas',label:'Reparar una fuga visible y sencilla',min:75,max:110,
+  Object.freeze({job:'Fugas',label:'Reparar una fuga visible y sencilla',min:75,max:110,duration:'1–2 horas',
     includes:'Una reparación accesible sin obra ni detección de fuga oculta.',
     excludes:'Materiales/repuestos, búsqueda de fuga oculta, rozas, alicatado y urgencias.',
     qualification:'Confirmo que es UNA fuga visible y accesible que no requiere abrir paredes ni suelos.'}),
-  Object.freeze({job:'Enchufes',label:'Sustituir un enchufe existente con visita',min:50,max:65,
-    includes:'Un mecanismo sobre caja y cableado existentes en buen estado, en visita local sencilla.',
-    excludes:'Mecanismo nuevo, líneas, cajas, rozas, averías de circuito, múltiples puntos y urgencias.',
+  Object.freeze({job:'Enchufes',label:'Sustituir un enchufe existente con visita',min:35,max:45,duration:'15–30 minutos',
+    includes:'Un mecanismo sobre caja y cableado existentes en buen estado, con desplazamiento habitual incluido.',
+    excludes:'Mecanismo nuevo, líneas, cajas, rozas, averías de circuito, múltiples puntos, urgencias y desplazamientos extraordinarios.',
     qualification:'Confirmo que es UN enchufe existente con caja y cableado en buen estado, sin obra ni nueva instalación.'})
 ]);
 const byJob=new Map(approvedSimpleJobs.map(t=>[t.job,t]));
@@ -30,7 +30,7 @@ export function approvedSimpleQuote(job,{surface=null,scopeConfirmed=false,local
     reason:'Confirma que el trabajo corresponde exactamente al servicio sencillo descrito.'};
   return {status:'orientative_range',price:{min:row.min,max:row.max,vatIncluded:false,
     vatStatus:'IVA aplicable pendiente de confirmar',materialsIncluded:false},
-    job:row.job,label:row.label,includes:row.includes,excludes:row.excludes,
+    job:row.job,label:row.label,includes:row.includes,excludes:row.excludes,duration:row.duration,
     disclaimer:'Precio orientativo sin IVA ni materiales, sujeto a comprobación del trabajo y desplazamiento.'};
 }
 
