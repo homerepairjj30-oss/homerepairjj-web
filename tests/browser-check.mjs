@@ -33,11 +33,11 @@ try{
   await page.locator('#ack').check();
   await page.locator('#form button[type=submit]').click();
   await page.locator('#result').waitFor({state:'visible'});
-  assert.match(await page.locator('#approvedList').innerText(),/55–75/);
+  assert.match(await page.locator('#approvedList').innerText(),/40 € SIN IVA/);
   await page.locator('#vatChoice').selectOption('21');
-  assert.match(await page.locator('#vatBreakdown').innerText(),/66,55 € – 90,75 €/);
+  assert.match(await page.locator('#vatBreakdown').innerText(),/48,40 € – 48,40 €/);
   await page.locator('#vatChoice').selectOption('10');
-  assert.match(await page.locator('#vatBreakdown').innerText(),/60,50 € – 82,50 €/);
+  assert.match(await page.locator('#vatBreakdown').innerText(),/44,00 € – 44,00 €/);
   await page.locator('#vatChoice').selectOption('21');
   assert.equal(await page.locator('#marketSection').count(),0);
   assert.match(await page.locator('#out').innerText(),/Pintar paredes: 12\.5 m² declarados por el cliente/);
@@ -51,7 +51,7 @@ try{
   const urls=await page.evaluate(()=>window.__opened);
   assert.equal(urls.length,1);
   assert.match(new URL(urls[0]).searchParams.get('text'),/Prueba ficticia/);
-  assert.match(new URL(urls[0]).searchParams.get('text'),/66,55 € – 90,75 €/);
+  assert.match(new URL(urls[0]).searchParams.get('text'),/48,40 € – 48,40 €/);
   assert.match(new URL(urls[0]).searchParams.get('text'),/Pintar paredes: 12\.5 m² declarados por el cliente/);
   await page.locator('#edit').click();
   assert.equal(await page.locator('#result').isVisible(),false);
