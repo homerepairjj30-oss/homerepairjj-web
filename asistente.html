@@ -167,6 +167,7 @@ const measureSpecs={
  'Reforma completa':['Superficie de suelo del baño (no de paredes)','m²',500]
 };
 const approvedMeasuredRates={
+ // Las nuevas propuestas se mantienen en documentación hasta validación comercial.
  'Colocar parquet SPC':{rate:15,unit:'m²',includes:'Colocación de SPC sobre base preparada, sin nivelación, retirada ni rodapié.',excludes:'Suministro de pavimento, preparación de base, remates y desplazamiento.',qualification:'Confirmo que el SPC se presupuesta aparte y la base está preparada y nivelada.',perDay:[12,20]},
  'Retirar rodapié':{rate:1.5,unit:'m lineales',includes:'Retirada de rodapié accesible.',excludes:'Reparación de paredes, gestión de escombros y desplazamiento.',qualification:'Confirmo que solo se trata de retirar el rodapié existente, sin reparación de paredes.',perDay:[25,50]},
  'Mampara':{rate:150,unit:'unidad',includes:'Instalación de una mampara sencilla en ducha preparada.',excludes:'Mampara, retirada de mampara previa, obra, modificaciones y desplazamiento.',qualification:'Confirmo que la mampara se presupuesta aparte y la ducha está preparada para instalarla.',duration:'2–4 horas'},
@@ -176,11 +177,12 @@ function measuredQuote(job,condition,extra){
  const rate=approvedMeasuredRates[job],q=Number(workMeasurements.get(job));
  const row={job,label:job,includes:rate.includes,excludes:rate.excludes,rate:rate.rate,unit:rate.unit};
  const pending=reason=>({row,result:{status:'requires_visit',price:null,reason}});
+ if(selected.has('Reforma completa')||selected.has('Reforma integral de cocina')||selected.has('Reforma integral de vivienda'))return pending('Confirmar el alcance de la reforma y evitar duplicar partidas.');
  if(extra||!['Buen estado aparente','No aplica'].includes(condition)||!$('localArea').checked)return pending('Requiere confirmar el estado y las condiciones de la visita.');
  if(!scopeConfirmed.has(job))return pending('Confirma las condiciones del servicio para calcular la partida.');
  if(!Number.isFinite(q)||q<=0||q>measureSpecs[job][2]||((rate.unit==='unidad'||rate.unit==='trabajo')&&q!==1))return pending('Indica una medida válida o solicita valoración conjunta para varias unidades.');
  if(selected.has('Cambiar bañera por plato y mampara')&&['Mampara','Cambiar bañera por plato y mampara'].includes(job)&&['Mampara','Retirar bañera','Cambiar plato de ducha','Reforma completa'].some(x=>selected.has(x)))return pending('Hay partidas de baño que pueden solaparse; confirmar el alcance conjunto.');
- if(selected.has('Colocar suelo')&&job==='Colocar parquet SPC')return pending('Confirma si las dos opciones de suelo corresponden a la misma superficie.');
+ if((selected.has('Colocar suelo')||selected.has('Colocación suelo laminado/SPC'))&&job==='Colocar parquet SPC')return pending('Confirma si las dos opciones de suelo corresponden a la misma superficie.');
  const amount=Math.round(rate.rate*q*100)/100;
  const duration=rate.duration??('aprox. '+Math.max(1,Math.ceil(q/rate.perDay[1]))+'–'+Math.max(1,Math.ceil(q/rate.perDay[0]))+' jornadas (una jornada de 8 h)');
  return {row,result:{status:'orientative_range',price:{min:amount,max:amount,vatIncluded:false},duration,quantity:q}};
@@ -221,7 +223,7 @@ let materialEstimate={amount:0,pending:[],covered:[]};
 function calculateMaterials(){
  const result={amount:0,pending:[],covered:[],lines:[]};
  if($('own').checked)return result;
- const full=selected.has('Reforma completa'),conversion=selected.has('Cambiar bañera por plato y mampara');
+ const full=['Reforma completa','Reforma integral de cocina','Reforma integral de vivienda'].some(x=>selected.has(x)),conversion=selected.has('Cambiar bañera por plato y mampara');
  if(full){result.pending.push('Reforma completa: confirmar medidas, alcance y calidades para calcular el suministro global.');return result;}
  for(const job of selected){
   if(conversion&&['Mampara','Cambiar plato de ducha','Retirar bañera'].includes(job))continue;
