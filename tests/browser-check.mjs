@@ -70,6 +70,16 @@ try{
   await page.locator('#form button[type=submit]').click();
   assert.match(await page.locator('#approvedList').innerText(),/35–45/);
   assert.match(await page.locator('#approvedList').innerText(),/15–30 minutos/);
+  await page.locator('#edit').click();
+  await page.locator('#tasks input[value="Enchufes"]').uncheck();
+  await page.locator('#tasks input[value="Alicatado"]').check();
+  await page.locator('#tasks input[value="Rodapiés"]').check();
+  await page.getByRole('spinbutton',{name:'Superficie real a alicatar (m²)'}).fill('18.5');
+  await page.getByRole('spinbutton',{name:'Longitud de rodapié (m lineales)'}).fill('12');
+  await page.locator('#details').fill('Alicatar el baño y colocar rodapiés');
+  await page.locator('#form button[type=submit]').click();
+  assert.match(await page.locator('#out').innerText(),/Alicatado: 18\.5 m² declarados/);
+  assert.match(await page.locator('#out').innerText(),/Rodapiés: 12 m lineales declarados/);
   assert.deepEqual(errors,[]);
   await page.close();
  }
