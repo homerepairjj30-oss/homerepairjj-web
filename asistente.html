@@ -249,7 +249,7 @@ function calculateMaterials(){
   if(!rate){result.pending.push(job+': suministro pendiente de valoración.');continue;}
   const q=Number(rate.simple?quantityFor(job):workMeasurements.get(job));
   if(!Number.isFinite(q)||q<=0){result.pending.push(job+': indicar medida o cantidad.');continue;}
-  const lineAmount=Math.ceil(Math.max(rate.min||0,q*rate.amount)/5-1e-8)*500;
+  const lineAmount=Math.round(Math.max(rate.min||0,q*rate.amount)*100);
   result.amount+=lineAmount;
   result.lines.push({job,amount:lineAmount});
   result.covered.push(job);
