@@ -199,7 +199,7 @@ $('form').addEventListener('submit',e=>{
  }));
  const approvedSummary=approvedQuotes.map(({row,result})=>
   result.status==='orientative_range'
-   ?row.label+': '+result.price.min+'–'+result.price.max+' € SIN IVA, materiales aparte (estimación sujeta a revisión).'
+   ?row.label+': '+result.price.min+'–'+result.price.max+' € SIN IVA, materiales aparte. '+(row.job==='Enchufes'?'Desplazamiento habitual incluido. ':'')+'Duración orientativa: '+result.duration+' de trabajo efectivo, sin desplazamiento ni imprevistos (estimación sujeta a revisión).'
    :row.label+': pendiente de valoración. '+result.reason);
  const summary=[
   'SOLICITUD · HOME REPAIR JJ','Trabajos:',...tasks.map(t=>'• '+t),
@@ -221,11 +221,11 @@ $('form').addEventListener('submit',e=>{
   const card=document.createElement('article');card.className='notice';
   const heading=document.createElement('strong');heading.textContent=row.label;
   const price=document.createElement('p');price.textContent=result.status==='orientative_range'
-   ?row.min+'–'+row.max+' € SIN IVA · materiales aparte. Orientativo, pendiente de comprobación.'
+   ?row.min+'–'+row.max+' € SIN IVA · materiales aparte. '+(row.job==='Enchufes'?'Desplazamiento habitual incluido. ':'')+'Orientativo, pendiente de comprobación.'
    :result.reason||'Requiere valoración individual.';
   const scope=document.createElement('p');scope.className='muted';
   scope.textContent='Incluye: '+row.includes+' No incluye: '+row.excludes;
-  card.append(heading,price,scope);$('approvedList').append(card);
+  card.append(heading,price);if(result.status==='orientative_range'){const time=document.createElement('p');time.textContent='Duración orientativa: '+result.duration+' de trabajo efectivo (sin desplazamiento ni imprevistos).';card.append(time);}card.append(scope);$('approvedList').append(card);
  }
  validApprovedQuotes=approvedQuotes.filter(({result})=>result.status==='orientative_range');
  $('vatPreview').hidden=validApprovedQuotes.length===0;
