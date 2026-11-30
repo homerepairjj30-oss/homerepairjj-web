@@ -78,9 +78,9 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <h2>2. Revisa tu solicitud</h2>
 <p id="out"></p>
 <p class="notice" id="pricingNotice">Los precios y tiempos quedan pendientes hasta verificar las tarifas y condiciones de la obra. No se inventan importes.</p>
-<section id="approvedSection" hidden aria-label="Precios orientativos propios Home Repair JJ"><h2>Orientación Home Repair JJ</h2><p class="muted">Los importes corresponden al alcance confirmado de cada partida. Los trabajos por superficie o longitud se calculan según la medida indicada. Para varias intervenciones se solicita valoración conjunta. Son importes SIN IVA, sin suministro de materiales, no vinculantes y sujetos a revisión. No se suman automáticamente porque una visita puede agrupar varios trabajos.</p><div id="approvedList"></div><div id="vatPreview" hidden><label for="vatChoice">Simular IVA (opcional)</label><select id="vatChoice"><option value="">Ver solo precios sin IVA</option><option value="21">Ejemplo con IVA del 21 %</option><option value="10">Ejemplo con IVA del 10 % (solo si procede legalmente)</option></select><p class="muted">El tipo aplicable lo confirmará Home Repair JJ. Se muestra por intervención, sin sumar visitas ni materiales.</p><div id="vatBreakdown" aria-live="polite"></div></div></section>
+<section id="approvedSection" hidden aria-label="Precios orientativos propios Home Repair JJ"><h2>Mano de obra · Home Repair JJ</h2><p class="muted">Los importes corresponden al alcance confirmado de cada partida. Los trabajos por superficie o longitud se calculan según la medida indicada. Para varias intervenciones se solicita valoración conjunta. Son importes SIN IVA, sin suministro de materiales, no vinculantes y sujetos a revisión. No se suman automáticamente porque una visita puede agrupar varios trabajos.</p><div id="approvedList"></div><div id="vatPreview" hidden><label for="vatChoice">Simular IVA (opcional)</label><select id="vatChoice"><option value="">Ver solo precios sin IVA</option><option value="21">Ejemplo con IVA del 21 %</option><option value="10">Ejemplo con IVA del 10 % (solo si procede legalmente)</option></select><p class="muted">El tipo aplicable lo confirmará Home Repair JJ. Se muestra por intervención, sin sumar visitas ni materiales.</p><div id="vatBreakdown" aria-live="polite"></div></div></section>
 
-<section id="materialSection" hidden aria-label="Estimación de materiales"><h2>Materiales (opcional)</h2><p class="muted">Referencias de compra consultadas el 30/11/2026, sin IVA, sujetas a disponibilidad, medidas y revisión. No son precios de venta definitivos de Home Repair JJ. No incluyen todos los accesorios, transporte ni margen comercial. Si aportas los materiales, no se añaden.</p><div id="materialList"></div><p id="materialTotal" aria-live="polite"></p></section>
+<section id="materialSection" hidden aria-label="Estimación de materiales"><h2>Previsión global de materiales</h2><p class="muted">Estimación orientativa de suministro sin IVA, independiente de la mano de obra y sujeta a confirmación de medidas, calidades y disponibilidad. Si aportas los materiales, no se añade esta previsión.</p><div id="materialList"></div><p id="materialTotal" aria-live="polite"></p></section>
 <details id="personalRequest"><summary class="action">Solicitar presupuesto personalizado</summary>
 <form id="contactForm">
 <label for="customerName">Nombre</label><input id="customerName" autocomplete="name" maxlength="100" required>
@@ -185,18 +185,45 @@ const quantityFor=job=>simpleQuantities.has(job)?simpleQuantities.get(job):1;
 let visible='Todos';
 let requestId=null;
 let validApprovedQuotes=[];
-const materialRefs=[
- {jobs:['Colocar parquet SPC'],name:'SPC Oak 5 mm, caja 2,22 m²',cents:2686,unit:'caja',url:'https://www.obramat.es/productos/suelo-vinilico-5mm-modelo-oak-25034319.html',suggest:()=>Math.ceil(Number(workMeasurements.get('Colocar parquet SPC')||0)*1.1/2.22)},
- {jobs:['Pintar paredes'],name:'Pintura blanca Solvex, 15 L',cents:4793,unit:'bote',url:'https://www.obramat.es/productos/pintura-plastica-blanca-mate-15l-solvex-25065917.html',suggest:()=>Math.ceil(Number(workMeasurements.get('Pintar paredes')||0)*2*1.1/(8*15))},
- {jobs:['Grifería'],name:'Grifo lavabo Inca cromado',cents:2149,unit:'unidad',url:'https://www.obramat.es/productos/grifo-de-lavabo-monomando-inca-10662526.html',suggest:()=>quantityFor('Grifería')},
- {jobs:['Enchufes'],name:'Base Schuko Europa blanca (comprobar tapa y marco)',cents:231,unit:'unidad',url:'https://www.obramat.es/productos/schuko-serie-europa-blanco-10528392.html',suggest:()=>quantityFor('Enchufes')},
- {jobs:['Mampara','Cambiar bañera por plato y mampara'],name:'Mampara fija Caribe Pro 100 cm',cents:9917,unit:'unidad',url:'https://www.obramat.es/banos/mamparas-de-ducha/mampara-fija-ducha/',suggest:()=>Number(workMeasurements.get('Mampara')||workMeasurements.get('Cambiar bañera por plato y mampara')||0)},
- {jobs:['Cambiar plato de ducha','Cambiar bañera por plato y mampara'],name:'Plato de resina blanco 80 × 200 cm',cents:17273,unit:'unidad',url:'https://www.obramat.es/productos/plato-de-ducha-resina-rectangular-blanco-80x200x3cm-10668070.html',suggest:()=>Number(workMeasurements.get('Cambiar plato de ducha')||workMeasurements.get('Cambiar bañera por plato y mampara')||0)}
-];
-const materialChoices=new Map();
-function materialLines(){return [...materialChoices].filter(([r,q])=>Number.isInteger(q)&&q>0&&q<=1000).map(([r,q])=>({name:r.name,q,cents:q*r.cents,unit:r.unit}));}
-function renderMaterialTotal(){const lines=materialLines();$('materialTotal').textContent=lines.length?'Subtotal de referencias de materiales SIN IVA: '+euro(lines.reduce((s,l)=>s+l.cents,0))+' (parcial, no presupuesto de suministro).':'Selecciona los materiales que deseas valorar.';}
-function renderMaterials(){materialChoices.clear();const target=$('materialList');target.replaceChildren();const refs=$('own').checked?[]:materialRefs.filter(r=>r.jobs.some(j=>selected.has(j)));$('materialSection').hidden=refs.length===0;for(const r of refs){const card=document.createElement('article');card.className='notice';const label=document.createElement('label'),check=document.createElement('input'),q=document.createElement('input');check.type='checkbox';label.append(check,' '+r.name+' · '+euro(r.cents)+' sin IVA / '+r.unit);q.type='number';q.min='1';q.max='1000';q.step='1';q.value=String(Math.max(1,Math.min(1000,r.suggest()||1)));q.disabled=true;q.setAttribute('aria-label','Cantidad de '+r.name);const link=document.createElement('a');link.href=r.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Referencia de proveedor';const update=()=>{q.disabled=!check.checked;if(check.checked&&q.validity.valid&&q.value!=='')materialChoices.set(r,Number(q.value));else materialChoices.delete(r);renderMaterialTotal();};check.addEventListener('change',update);q.addEventListener('input',update);card.append(label,q,link);target.append(card);}renderMaterialTotal();}
+// Reservas globales de suministro, sin precios de productos concretos.
+// Referencias internas provisionales; no son cotizaciones en tiempo real.
+const materialRates={
+ 'Colocar parquet SPC':{unit:'m²',amount:25,min:50},
+ 'Pintar paredes':{unit:'m²',amount:3,min:45},
+ 'Pintar techos':{unit:'m²',amount:3,min:45},
+ 'Grifería':{simple:true,amount:65},
+ 'Enchufes':{simple:true,amount:15},
+ 'Mampara':{unit:'unidades',amount:250},
+ 'Cambiar plato de ducha':{unit:'unidades',amount:350},
+ 'Cambiar bañera por plato y mampara':{unit:'unidades',amount:650}
+};
+let materialEstimate={amount:0,pending:[],covered:[]};
+function calculateMaterials(){
+ const result={amount:0,pending:[],covered:[]};
+ if($('own').checked)return result;
+ const full=selected.has('Reforma completa'),conversion=selected.has('Cambiar bañera por plato y mampara');
+ if(full){result.pending.push('Reforma completa: confirmar medidas, alcance y calidades para calcular el suministro global.');return result;}
+ for(const job of selected){
+  if(conversion&&['Mampara','Cambiar plato de ducha','Retirar bañera'].includes(job))continue;
+  if(selected.has('Colocar suelo')&&selected.has('Colocar parquet SPC')&&['Colocar suelo','Colocar parquet SPC'].includes(job)){result.pending.push('Confirmar si las opciones de suelo corresponden a la misma superficie.');continue;}
+  const rate=materialRates[job];
+  if(!rate){result.pending.push(job+': suministro pendiente de valoración.');continue;}
+  const q=Number(rate.simple?quantityFor(job):workMeasurements.get(job));
+  if(!Number.isFinite(q)||q<=0){result.pending.push(job+': indicar medida o cantidad.');continue;}
+  result.amount+=Math.ceil(Math.max(rate.min||0,q*rate.amount)/5)*500;
+  result.covered.push(job);
+ }
+ return result;
+}
+function renderMaterials(){
+ materialEstimate=calculateMaterials();
+ const target=$('materialList');target.replaceChildren();
+ $('materialSection').hidden=$('own').checked;
+ const {amount,pending,covered}=materialEstimate;
+ if(covered.length){const p=document.createElement('p');p.textContent='Trabajos considerados: '+covered.join(', ')+'.';target.append(p);}
+ for(const reason of [...new Set(pending)]){const p=document.createElement('p');p.className='muted';p.textContent=reason;target.append(p);}
+ $('materialTotal').textContent=amount?(pending.length?'Previsión parcial de suministro SIN IVA: ':'Previsión global de suministro SIN IVA: ')+euro(amount)+(pending.length?' · quedan partidas por valorar.':' · pendiente de confirmación.'):'Previsión de suministro pendiente de valoración.';
+}
 const euro=cents=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(cents/100)+' €';
 function vatLines(){
  const rate=Number($('vatChoice').value);
@@ -323,8 +350,8 @@ $('contactForm').addEventListener('submit',e=>{
  if($('result').hidden || !$('contactForm').reportValidity())return;
  if(!requestId){if(!globalThis.crypto?.randomUUID){$('contactError').textContent='No se pudo preparar una referencia segura. Usa Contacto.';return;}requestId=crypto.randomUUID();}
  const fiscalLines=vatLines();
- const mats=materialLines();
- const materialSummary=mats.length?'\n\nReferencias de compra de materiales (sin IVA, no precios de venta, parcial):\n'+mats.map(l=>l.name+' · '+l.q+' '+l.unit+' · '+euro(l.cents)).join('\n')+'\nSubtotal de referencias: '+euro(mats.reduce((s,l)=>s+l.cents,0))+'; faltan accesorios, transporte y margen si procede.':'';
+ const mats=materialEstimate;
+ const materialSummary=$('own').checked?'\n\nMateriales aportados por el cliente.':'\n\nPrevisión de suministro SIN IVA: '+(mats.amount?euro(mats.amount)+(mats.pending.length?' (parcial)':' (global)'):'pendiente de valoración')+'\n'+(mats.covered.length?'Trabajos considerados: '+mats.covered.join(', ')+'.\n':'')+mats.pending.join('\n')+'\nImporte orientativo sujeto a confirmación de alcance y calidades.';
  const contactSummary=$('out').textContent+materialSummary+(fiscalLines.length?'\n\nSimulación de IVA, tipo aplicable pendiente de confirmar:\n'+fiscalLines.join('\n'):'');
  const result=personalRequestLinks({requestId,summary:contactSummary,name:$('customerName').value,phone:$('customerPhone').value,email:$('customerEmail').value,consent:$('contactConsent').checked});
  if(!result.ok){$('contactError').textContent=result.error;return;}
