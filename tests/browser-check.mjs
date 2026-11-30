@@ -81,6 +81,21 @@ try{
   await page.locator('#form button[type=submit]').click();
   assert.match(await page.locator('#out').innerText(),/Alicatado: 18\.5 m² declarados/);
   assert.match(await page.locator('#out').innerText(),/Rodapiés: 12 m lineales declarados/);
+  await page.locator('#edit').click();
+  await page.locator('#tasks input[value="Alicatado"]').uncheck();
+  await page.locator('#tasks input[value="Rodapiés"]').uncheck();
+  await page.locator('#tasks input[value="Colocar parquet SPC"]').check();
+  await page.locator('#tasks input[value="Retirar rodapié"]').check();
+  await page.getByRole('spinbutton',{name:'Superficie real de parquet SPC a instalar (m²)'}).fill('40');
+  await page.getByRole('spinbutton',{name:'Longitud de rodapié a retirar (m lineales)'}).fill('30');
+  await page.getByRole('checkbox',{name:'Confirmo que el SPC lo aporta el cliente y la base está preparada y nivelada.'}).check();
+  await page.getByRole('checkbox',{name:'Confirmo que solo se trata de retirar el rodapié existente, sin reparación de paredes.'}).check();
+  await page.locator('#details').fill('Colocar SPC y retirar rodapié');
+  await page.locator('#form button[type=submit]').click();
+  assert.match(await page.locator('#approvedList').innerText(),/600 € SIN IVA/);
+  assert.match(await page.locator('#approvedList').innerText(),/45 € SIN IVA/);
+  await page.locator('#vatChoice').selectOption('21');
+  assert.match(await page.locator('#vatBreakdown').innerText(),/726,00 €/);
   assert.deepEqual(errors,[]);
   await page.close();
  }
