@@ -6,7 +6,22 @@ try{
   const page=await browser.newPage({viewport});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{window.__opened=[];window.open=(...args)=>{window.__opened.push(args[0]);return null;};});
-  await page.goto('http://127.0.0.1:8765/asistente.html');
+  await page.goto('http://127.0.0.1:8765/');
+  const widget=page.locator('#jj-widget');
+  const panel=widget.locator('#jj-panel');
+  await panel.waitFor({state:'visible',timeout:8000});
+  const bounds=await panel.boundingBox();
+  assert.ok(bounds.x>=0 && bounds.y>=0 && bounds.x+bounds.width<=viewport.width+1 && bounds.y+bounds.height<=viewport.height+1);
+  await widget.getByRole('button',{name:'Minimizar asistente'}).click();
+  assert.equal(await panel.isVisible(),false);
+  await widget.getByRole('button',{name:'Abrir asistente JJ'}).click();
+  assert.equal(await panel.isVisible(),true);
+  await page.keyboard.press('Escape');
+  assert.equal(await panel.isVisible(),false);
+  await widget.getByRole('button',{name:'Abrir asistente JJ'}).click();
+  await widget.getByRole('link',{name:'Cuéntame qué necesitas'}).click();
+  await page.waitForURL('**/asistente.html');
+
   await page.locator('#tasks input[value="Grifería"]').check();
   await page.locator('#scopeChecks input').check();
   await page.locator('#details').fill('Sustituir un grifo de prueba');
