@@ -15,3 +15,14 @@ test('simulación fiscal de rangos autorizados sin determinar IVA aplicable',()=
  assert.equal(simulateApprovedVAT(q.price,0),null);
  assert.equal(simulateApprovedVAT(null,21),null);
 });
+
+test('enchufe local: tarifa actualizada y duración sin desplazamiento',()=>{
+ const q=approvedSimpleQuote('Enchufes',ok);
+ assert.equal(q.price.min,35);assert.equal(q.price.max,45);
+ assert.equal(q.duration,'15–30 minutos');assert.match(q.includes,/desplazamiento habitual incluido/);
+ assert.equal(simulateApprovedVAT(q.price,21).min.total,4235);
+ assert.equal(simulateApprovedVAT(q.price,21).max.total,5445);
+ assert.equal(approvedSimpleQuote('Grifería',ok).duration,'30–60 minutos');
+ assert.equal(approvedSimpleQuote('Fugas',ok).duration,'1–2 horas');
+ assert.equal(approvedSimpleQuote('Enchufes',{...ok,extraWork:true}).duration,undefined);
+});
