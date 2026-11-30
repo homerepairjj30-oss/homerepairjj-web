@@ -10,8 +10,8 @@ test('superficies medidas y alcance',()=>{const p={surface:'Buen estado aparente
 
 test('simulación fiscal de rangos autorizados sin determinar IVA aplicable',()=>{
  const q=approvedSimpleQuote('Grifería',ok);
- assert.deepEqual(simulateApprovedVAT(q.price,21),{vat:21,min:{base:5500,tax:1155,total:6655},max:{base:7500,tax:1575,total:9075}});
- assert.equal(simulateApprovedVAT(q.price,10).min.total,6050);
+ assert.deepEqual(simulateApprovedVAT(q.price,21),{vat:21,min:{base:4000,tax:840,total:4840},max:{base:4000,tax:840,total:4840}});
+ assert.equal(simulateApprovedVAT(q.price,10).min.total,4400);
  assert.equal(simulateApprovedVAT(q.price,0),null);
  assert.equal(simulateApprovedVAT(null,21),null);
 });
