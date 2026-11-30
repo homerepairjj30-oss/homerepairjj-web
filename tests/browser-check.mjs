@@ -25,7 +25,8 @@ try{
   await page.locator('#tasks input[value="Grifería"]').check();
   await page.locator('#tasks input[value="Pintar paredes"]').check();
   await page.locator('#scopeChecks input').check();
-  await page.locator('#details').fill('Sustituir un grifo de prueba');
+  await page.getByRole('spinbutton',{name:'Superficie real de pared a pintar (m²)'}).fill('12.5');
+  await page.locator('#details').fill('Sustituir un grifo de prueba y pintar paredes');
   await page.locator('#surface').selectOption('Buen estado aparente');
   await page.locator('#town').fill('Tarragona');
   await page.locator('#localArea').check();
@@ -38,8 +39,8 @@ try{
   await page.locator('#vatChoice').selectOption('10');
   assert.match(await page.locator('#vatBreakdown').innerText(),/60,50 € – 82,50 €/);
   await page.locator('#vatChoice').selectOption('21');
-  await page.getByRole('spinbutton',{name:'Superficie real de pared a pintar (m²)'}).fill('12.5');
-  assert.match(await page.locator('#marketList').innerText(),/75\.00–150\.00/);
+  assert.equal(await page.locator('#marketSection').count(),0);
+  assert.match(await page.locator('#out').innerText(),/Pintar paredes: 12\.5 m² declarados por el cliente/);
   await page.locator('#personalRequest summary').click();
   await page.locator('#customerName').fill('Prueba ficticia');
   await page.locator('#customerEmail').fill('test@example.invalid');
