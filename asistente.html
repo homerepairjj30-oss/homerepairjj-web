@@ -79,7 +79,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <p id="out"></p>
 <p class="notice" id="pricingNotice">Los precios y tiempos quedan pendientes hasta verificar las tarifas y condiciones de la obra. No se inventan importes.</p>
 <section id="approvedSection" hidden aria-label="Precios orientativos propios Home Repair JJ"><h2>Orientación Home Repair JJ</h2><p class="muted">Los siguientes rangos se aplican exclusivamente a una unidad de cada trabajo sencillo confirmado. Para varias unidades se solicita una valoración conjunta. Son importes SIN IVA, sin suministro de materiales, no vinculantes y sujetos a revisión. No se suman automáticamente porque una visita puede agrupar varios trabajos.</p><div id="approvedList"></div><div id="vatPreview" hidden><label for="vatChoice">Simular IVA (opcional)</label><select id="vatChoice"><option value="">Ver solo precios sin IVA</option><option value="21">Ejemplo con IVA del 21 %</option><option value="10">Ejemplo con IVA del 10 % (solo si procede legalmente)</option></select><p class="muted">El tipo aplicable lo confirmará Home Repair JJ. Se muestra por intervención, sin sumar visitas ni materiales.</p><div id="vatBreakdown" aria-live="polite"></div></div></section>
-<section id="marketSection" hidden aria-label="Referencias de precios de mercado"><h2>Referencias de mercado publicadas</h2><p class="muted">Estos rangos proceden de guías públicas de 2025–2026. No son tarifas de Home Repair JJ ni un presupuesto para tu obra. Cada fuente tiene un alcance distinto y puede incluir o excluir materiales e IVA. No se suman automáticamente.</p><div id="marketList"></div><p class="muted">Los cálculos por m² requieren superficies medidas de verdad. No se suman trabajos diferentes ni se añade IVA cuando las fuentes no indican las mismas condiciones.</p></section>
+
 <details id="personalRequest"><summary class="action">Solicitar presupuesto personalizado</summary>
 <form id="contactForm">
 <label for="customerName">Nombre</label><input id="customerName" autocomplete="name" maxlength="100" required>
@@ -107,8 +107,6 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <script type="module">
 import {personalRequestLinks} from './jj-personal-request.mjs';
 import {estimate} from './jj-estimate.mjs';
-import {referencesFor} from './jj-market-references.mjs';
-import {referenceQuote} from './jj-public-reference-quote.mjs';
 import {approvedSimpleJobs,approvedSimpleQuote,simulateApprovedVAT} from './jj-approved-simple-prices.mjs';
 // Seguridad comercial: sin autorización expresa NO hay tarifas expuestas públicamente.
 const catalog={version:'pending-verification',rates:[]};
@@ -127,6 +125,8 @@ const scopeConfirmed=new Set();
 const simpleQuantities=new Map();
 const workMeasurements=new Map();
 const measureSpecs={
+ 'Pintar paredes':['Superficie real de pared a pintar','m²',500],
+ 'Colocar suelo':['Superficie real de suelo a instalar','m²',500],
  'Alicatado':['Superficie real a alicatar','m²',500],
  'Demolición de alicatado':['Superficie a retirar','m²',500],
  'Impermeabilizar ducha':['Superficie a impermeabilizar','m²',500],
@@ -160,7 +160,6 @@ function renderWorkMeasures(){
 const quantityFor=job=>simpleQuantities.has(job)?simpleQuantities.get(job):1;
 let visible='Todos';
 let requestId=null;
-const measuredSurfaces=new Map();
 let validApprovedQuotes=[];
 const euro=cents=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(cents/100)+' €';
 function vatLines(){
@@ -274,48 +273,6 @@ $('form').addEventListener('submit',e=>{
  validApprovedQuotes=approvedQuotes.filter(({result})=>result.status==='orientative_range');
  $('vatPreview').hidden=validApprovedQuotes.length===0;
  $('vatChoice').value='';renderVAT();
- const refs=referencesFor(tasks);
- measuredSurfaces.clear();
- $('marketList').replaceChildren();
- $('marketSection').hidden=refs.length===0;
- for(const ref of refs){
-  const card=document.createElement('article');
-  card.className='notice';
-  const title=document.createElement('strong');title.textContent=ref.label;
-  const price=document.createElement('p');
-  price.textContent='Referencia de mercado condicionada al estado de la obra.';
-  const guidance=document.createElement('p');guidance.className='muted';
-  const quote=qty=>visit ? {status:'requires_visit',reason:'Hay trabajos adicionales o incertidumbre: requiere valoración individual.'} : referenceQuote(ref.job,{quantity:qty,surface:condition,ownMaterials:$('own').checked});
-  if(['Pintar paredes','Colocar suelo'].includes(ref.job)){
-    const label=document.createElement('label');
-    label.textContent=ref.job==='Pintar paredes'?'Superficie real de pared a pintar (m²)':'Superficie real de suelo a instalar (m²)';
-    const input=document.createElement('input');input.type='number';input.min='0.01';input.max='500';input.step='0.01';
-    input.placeholder='Ej.: 12,5';input.setAttribute('aria-label',label.textContent);
-    const update=()=>{
-      const amount=input.value.trim()===''?null:Number(input.value);
-      const q=quote(amount);
-      if(typeof amount==='number' && Number.isFinite(amount) && amount>0 && amount<=500 && Math.abs(Math.round(amount*100)-amount*100)<=1e-7) measuredSurfaces.set(ref.job,amount);
-      else measuredSurfaces.delete(ref.job);
-      guidance.textContent=q.status==='market_reference_only'
-        ?'Referencia proporcional para '+q.price.quantity+' m²: '+q.price.min.toFixed(2)+'–'+q.price.max.toFixed(2)+' €. NO es presupuesto cerrado; comprobar material e IVA.'
-        :q.reason||'Introduce la superficie realmente medida.';
-    };
-    input.addEventListener('input',update);
-    label.append(input);card.append(label);
-    update();
-  }else{
-    const q=quote(quantityFor(ref.job));
-    guidance.textContent=q.status==='market_reference_only'
-      ?'Servicio de referencia: '+q.price.min.toFixed(2)+'–'+q.price.max.toFixed(2)+' €. Requiere comprobar alcance, material e IVA.'
-      :q.reason||'Pendiente de visita.';
-  }
-  const scope=document.createElement('p');scope.textContent=ref.scope;
-  const inc=document.createElement('p');inc.className='muted';inc.textContent=ref.includes;
-  const source=document.createElement('a');source.href=ref.url;source.target='_blank';source.rel='noopener noreferrer';
-  source.textContent='Fuente: '+ref.sourceName+' ('+ref.date+')';
-  card.append(title,price,guidance,scope,inc,source);
-  $('marketList').append(card);
- }
  requestId=null;
  $('personalRequest').open=false;
  $('contactError').textContent='';
@@ -327,9 +284,8 @@ $('contactForm').addEventListener('submit',e=>{
  $('contactError').textContent='';
  if($('result').hidden || !$('contactForm').reportValidity())return;
  if(!requestId){if(!globalThis.crypto?.randomUUID){$('contactError').textContent='No se pudo preparar una referencia segura. Usa Contacto.';return;}requestId=crypto.randomUUID();}
- const measuredText=[...measuredSurfaces].map(([job,area])=>job+': '+area+' m² declarados por el cliente.');
  const fiscalLines=vatLines();
- const contactSummary=$('out').textContent+(measuredText.length?'\n\nSuperficies introducidas en las referencias:\n'+measuredText.join('\n'):'')+(fiscalLines.length?'\n\nSimulación de IVA, tipo aplicable pendiente de confirmar:\n'+fiscalLines.join('\n'):'');
+ const contactSummary=$('out').textContent+(fiscalLines.length?'\n\nSimulación de IVA, tipo aplicable pendiente de confirmar:\n'+fiscalLines.join('\n'):'');
  const result=personalRequestLinks({requestId,summary:contactSummary,name:$('customerName').value,phone:$('customerPhone').value,email:$('customerEmail').value,consent:$('contactConsent').checked});
  if(!result.ok){$('contactError').textContent=result.error;return;}
  if(e.submitter?.value==='wa')window.open(result.whatsapp,'_blank','noopener,noreferrer');
