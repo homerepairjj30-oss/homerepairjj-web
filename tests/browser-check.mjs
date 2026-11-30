@@ -23,6 +23,7 @@ try{
   await page.waitForURL('**/asistente.html');
 
   await page.locator('#tasks input[value="Grifería"]').check();
+  await page.locator('#tasks input[value="Pintar paredes"]').check();
   await page.locator('#scopeChecks input').check();
   await page.locator('#details').fill('Sustituir un grifo de prueba');
   await page.locator('#surface').selectOption('Buen estado aparente');
@@ -32,6 +33,8 @@ try{
   await page.locator('#form button[type=submit]').click();
   await page.locator('#result').waitFor({state:'visible'});
   assert.match(await page.locator('#approvedList').innerText(),/55–75/);
+  await page.getByRole('spinbutton',{name:'Superficie real de pared a pintar (m²)'}).fill('12.5');
+  assert.match(await page.locator('#marketList').innerText(),/75\.00–150\.00/);
   await page.locator('#personalRequest summary').click();
   await page.locator('#customerName').fill('Prueba ficticia');
   await page.locator('#customerEmail').fill('test@example.invalid');
@@ -42,6 +45,7 @@ try{
   const urls=await page.evaluate(()=>window.__opened);
   assert.equal(urls.length,1);
   assert.match(new URL(urls[0]).searchParams.get('text'),/Prueba ficticia/);
+  assert.match(new URL(urls[0]).searchParams.get('text'),/Pintar paredes: 12\.5 m² declarados por el cliente/);
   await page.locator('#edit').click();
   assert.equal(await page.locator('#result').isVisible(),false);
   assert.deepEqual(errors,[]);
