@@ -125,6 +125,7 @@ const selected=new Set();
 const scopeConfirmed=new Set();
 let visible='Todos';
 let requestId=null;
+const measuredSurfaces=new Map();
 function renderCategories(){
  $('choices').replaceChildren();
  for(const cat of ['Todos',...Object.keys(groups)]){
@@ -219,6 +220,7 @@ $('form').addEventListener('submit',e=>{
   card.append(heading,price,scope);$('approvedList').append(card);
  }
  const refs=referencesFor(tasks);
+ measuredSurfaces.clear();
  $('marketList').replaceChildren();
  $('marketSection').hidden=refs.length===0;
  for(const ref of refs){
@@ -237,6 +239,8 @@ $('form').addEventListener('submit',e=>{
     const update=()=>{
       const amount=input.value.trim()===''?null:Number(input.value);
       const q=quote(amount);
+      if(typeof amount==='number' && Number.isFinite(amount) && amount>0 && amount<=500 && Math.abs(Math.round(amount*100)-amount*100)<=1e-7) measuredSurfaces.set(ref.job,amount);
+      else measuredSurfaces.delete(ref.job);
       guidance.textContent=q.status==='market_reference_only'
         ?'Referencia proporcional para '+q.price.quantity+' m²: '+q.price.min.toFixed(2)+'–'+q.price.max.toFixed(2)+' €. NO es presupuesto cerrado; comprobar material e IVA.'
         :q.reason||'Introduce la superficie realmente medida.';
@@ -268,7 +272,9 @@ $('contactForm').addEventListener('submit',e=>{
  $('contactError').textContent='';
  if($('result').hidden || !$('contactForm').reportValidity())return;
  if(!requestId){if(!globalThis.crypto?.randomUUID){$('contactError').textContent='No se pudo preparar una referencia segura. Usa Contacto.';return;}requestId=crypto.randomUUID();}
- const result=personalRequestLinks({requestId,summary:$('out').textContent,name:$('customerName').value,phone:$('customerPhone').value,email:$('customerEmail').value,consent:$('contactConsent').checked});
+ const measuredText=[...measuredSurfaces].map(([job,area])=>job+': '+area+' m² declarados por el cliente.');
+ const contactSummary=$('out').textContent+(measuredText.length?'\n\nSuperficies introducidas en las referencias:\n'+measuredText.join('\n'):'');
+ const result=personalRequestLinks({requestId,summary:contactSummary,name:$('customerName').value,phone:$('customerPhone').value,email:$('customerEmail').value,consent:$('contactConsent').checked});
  if(!result.ok){$('contactError').textContent=result.error;return;}
  if(e.submitter?.value==='wa')window.open(result.whatsapp,'_blank','noopener,noreferrer');
  else window.location.href=result.mail;
