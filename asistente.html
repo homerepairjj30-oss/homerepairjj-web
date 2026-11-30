@@ -197,7 +197,7 @@ function measuredQuote(job,condition,extra){
  if(extra||!['Buen estado aparente','No aplica'].includes(condition)||!$('localArea').checked)return pending('Requiere confirmar el estado y las condiciones de la visita.');
  if(!scopeConfirmed.has(job))return pending('Confirma las condiciones del servicio para calcular la partida.');
  if(!Number.isFinite(q)||q<=0||q>measureSpecs[job][2]||((rate.unit==='unidad'||rate.unit==='trabajo')&&q!==1))return pending('Indica una medida válida o solicita valoración conjunta para varias unidades.');
- if(selected.has('Cambiar bañera por plato y mampara')&&['Mampara','Cambiar bañera por plato y mampara','Cambiar plato de ducha'].includes(job)&&['Mampara','Retirar bañera','Cambiar plato de ducha','Reforma completa','Alicatado','Impermeabilizar ducha','Demolición de alicatado'].some(x=>selected.has(x)))return pending('Hay partidas de baño que pueden solaparse; confirmar el alcance conjunto.');
+ if(selected.has('Cambiar bañera por plato y mampara')&&['Mampara','Cambiar bañera por plato y mampara','Cambiar plato de ducha','Retirar bañera','Alicatado','Impermeabilizar ducha','Demolición de alicatado'].includes(job)&&['Mampara','Retirar bañera','Cambiar plato de ducha','Alicatado','Impermeabilizar ducha','Demolición de alicatado'].some(x=>selected.has(x)))return pending('Hay partidas de baño que pueden solaparse; confirmar el alcance conjunto.');
  if((selected.has('Colocar suelo')||selected.has('Colocación suelo laminado/SPC'))&&job==='Colocar parquet SPC')return pending('Confirma si las dos opciones de suelo corresponden a la misma superficie.');
  if(rate.from||job==='Cambiar bañera por plato y mampara')return pending('Tarifa de mano de obra desde '+rate.rate+' € sin IVA ni materiales; importe final sujeto a valoración del alcance.');
  const amount=Math.round(rate.rate*q*100)/100;
@@ -243,7 +243,7 @@ function calculateMaterials(){
  const full=['Reforma completa','Reforma integral de cocina','Reforma integral de vivienda'].some(x=>selected.has(x)),conversion=selected.has('Cambiar bañera por plato y mampara');
  if(full){result.pending.push('Reforma completa: confirmar medidas, alcance y calidades para calcular el suministro global.');return result;}
  for(const job of selected){
-  if(conversion&&['Mampara','Cambiar plato de ducha','Retirar bañera'].includes(job))continue;
+  if(conversion&&['Mampara','Cambiar plato de ducha','Retirar bañera','Alicatado','Impermeabilizar ducha','Demolición de alicatado'].includes(job)){result.pending.push(job+': incluido en el alcance básico de la sustitución; confirmar si existe superficie adicional.');continue;}
   if(selected.has('Colocar suelo')&&selected.has('Colocar parquet SPC')&&['Colocar suelo','Colocar parquet SPC'].includes(job)){result.pending.push('Confirmar si las opciones de suelo corresponden a la misma superficie.');continue;}
   const rate=materialRates[job];
   if(!rate){result.pending.push(job+': suministro pendiente de valoración.');continue;}
