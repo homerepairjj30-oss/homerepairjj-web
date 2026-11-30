@@ -33,3 +33,10 @@ export function approvedSimpleQuote(job,{surface=null,scopeConfirmed=false,local
     job:row.job,label:row.label,includes:row.includes,excludes:row.excludes,
     disclaimer:'Precio orientativo sin IVA ni materiales, sujeto a comprobación del trabajo y desplazamiento.'};
 }
+
+// Simulación fiscal por intervención: no determina el tipo de IVA legal ni agrega visitas.
+export function simulateApprovedVAT(price,vat){
+ if(!price||price.vatIncluded!==false||![10,21].includes(vat)||!Number.isFinite(price.min)||!Number.isFinite(price.max)||price.min<0||price.max<price.min) return null;
+ const calc=amount=>{const base=Math.round(amount*100);const tax=Math.round(base*vat/100);return {base,tax,total:base+tax};};
+ return {vat,min:calc(price.min),max:calc(price.max)};
+}
