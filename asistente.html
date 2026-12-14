@@ -88,16 +88,22 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <label for="customerPhone">Teléfono (opcional si indicas correo)</label><input id="customerPhone" type="tel" autocomplete="tel" maxlength="30">
 <label for="customerEmail">Correo electrónico (opcional si indicas teléfono)</label><input id="customerEmail" type="email" autocomplete="email" maxlength="150">
 <label><input type="checkbox" id="contactConsent" required>Autorizo a Home Repair JJ a utilizar estos datos para responder a mi solicitud. <a href="privacidad.html" target="_blank" rel="noopener noreferrer">Privacidad</a>.</label>
-<p id="contactError" role="alert"></p>
+<p id="contactError" role="alert" aria-live="polite"></p>
+<div id="secureDelivery" hidden>
+<label><input type="checkbox" id="remoteConsent">Autorizo el envío y registro de mis datos y trabajos en la bandeja privada de Home Repair JJ para que puedan responder a mi solicitud. <a href="privacidad.html" target="_blank" rel="noopener noreferrer">Privacidad</a>.</label>
+<div id="jjTurnstile"></div>
+<button type="submit" value="remote" id="sendSecure">Enviar solicitud a Home Repair JJ</button>
+<p class="muted">Se mostrará una referencia solo cuando el servidor confirme el registro. Si falla, puedes usar correo o WhatsApp.</p>
+</div>
 <button type="submit" value="mail">Preparar correo</button>
 <button type="submit" value="wa">Preparar WhatsApp</button>
-<p class="muted">No se guarda en un servidor ni se envía automáticamente. Revisa el mensaje y confirma su envío en la aplicación elegida.</p>
+<p class="muted" id="deliveryNotice">El correo y WhatsApp no se envían automáticamente. Revisa el mensaje y confirma su envío en la aplicación elegida.</p>
 </form>
 </details>
 <button type="button" id="edit">Modificar solicitud</button>
 <p class="muted">Al pulsar correo o WhatsApp se abrirá esa aplicación con el mensaje preparado; <strong>tú tendrás que confirmar el envío</strong>. No se envía automáticamente.</p>
 </section>
-<footer>Servicio de orientación sin conexión a la aplicación privada. No almacena solicitudes en servidores ni recoge fotos. Los cálculos solo mostrarán importes cuando existan tarifas públicas expresamente aprobadas. <a href="./aviso-legal.html">Aviso legal</a> · <a href="./privacidad.html">Privacidad</a></footer>
+<footer><span id="servicePrivacyNotice">Servicio de orientación sin conexión a la aplicación privada. No almacena solicitudes en servidores ni recoge fotos.</span> Los cálculos solo mostrarán importes cuando existan tarifas públicas expresamente aprobadas. <a href="./aviso-legal.html">Aviso legal</a> · <a href="./privacidad.html">Privacidad</a></footer>
 </main>
 <nav aria-label="Información legal y contacto" style="max-width:760px;margin:18px auto 32px;padding:18px;background:#495c40;color:white;border-radius:14px;display:flex;flex-wrap:wrap;gap:12px 20px;font-size:14px">
 <a style="color:white" href="aviso-legal.html">Aviso legal</a>
@@ -108,6 +114,8 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 </nav>
 <script type="module">
 import {personalRequestLinks} from './jj-personal-request.mjs';
+import {secureDeliveryConfig} from './jj-secure-delivery-config.mjs';
+import {isSecureDeliveryConfigured,prepareSecureRequest,sendSecureRequest,getTurnstileToken} from './jj-secure-delivery.mjs';
 import {estimate} from './jj-estimate.mjs';
 import {approvedSimpleJobs,approvedSimpleQuote,simulateApprovedVAT} from './jj-approved-simple-prices.mjs';
 // Seguridad comercial: sin autorización expresa NO hay tarifas expuestas públicamente.
@@ -405,6 +413,27 @@ $('form').addEventListener('submit',e=>{
  $('result').hidden=false;
  $('result').scrollIntoView({behavior:'smooth',block:'start'});
 });
+const secureDeliveryEnabled=isSecureDeliveryConfigured(secureDeliveryConfig);
+if(secureDeliveryEnabled){
+ $('secureDelivery').hidden=false;
+ $('deliveryNotice').textContent='El envío automático se registra solo tras tu autorización y confirmación del servidor. Correo y WhatsApp siguen requiriendo que confirmes el envío en esas aplicaciones.';
+ $('servicePrivacyNotice').textContent='El cálculo orientativo se realiza en el navegador. Solo la solicitud personalizada que autorices y envíes se transmite al receptor privado; no se recogen fotos.';
+}
+let lastSecureAttempt=null,lastSecureConfirmed=null,turnstileScript=null;
+function loadTurnstile(){
+ if(globalThis.turnstile)return Promise.resolve(globalThis.turnstile);
+ if(!turnstileScript){
+  turnstileScript=new Promise((resolve,reject)=>{
+   const script=document.createElement('script');
+   script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+   script.async=true;
+   script.onload=()=>globalThis.turnstile?resolve(globalThis.turnstile):reject(Error('verification_unavailable'));
+   script.onerror=()=>reject(Error('verification_unavailable'));
+   document.head.append(script);
+  });
+ }
+ return turnstileScript;
+}
 $('contactForm').addEventListener('submit',e=>{
  e.preventDefault();
  $('contactError').textContent='';
@@ -416,6 +445,60 @@ $('contactForm').addEventListener('submit',e=>{
  const contactSummary=$('out').textContent+materialSummary+(fiscalLines.length?'\n\nSimulación de IVA, tipo aplicable pendiente de confirmar:\n'+fiscalLines.join('\n'):'');
  const result=personalRequestLinks({requestId,summary:contactSummary,name:$('customerName').value,phone:$('customerPhone').value,email:$('customerEmail').value,consent:$('contactConsent').checked});
  if(!result.ok){$('contactError').textContent=result.error;return;}
+ if(e.submitter?.value==='remote'){
+  if(!secureDeliveryEnabled){$('contactError').textContent='El envío automático no está disponible. Utiliza correo o WhatsApp.';return;}
+  if(!$('remoteConsent').checked){$('contactError').textContent='Autoriza expresamente el envío y registro de la solicitud.';return;}
+  const jobs=[...selected].map(job=>{
+   const answers=[];
+   if(simpleQuantities.has(job))answers.push({question:'Cantidad declarada',answer:String(quantityFor(job))+' unidades'});
+   if(workMeasurements.has(job))answers.push({question:'Medida declarada',answer:String(workMeasurements.get(job))+' '+measureSpecs[job][1]});
+   const quote=validApprovedQuotes.find(q=>q.row.job===job);
+   if(quote)answers.push({question:'Valoración orientativa sin IVA',answer:(quote.result.price.min===quote.result.price.max?String(quote.result.price.min):quote.result.price.min+'–'+quote.result.price.max)+' €; materiales aparte, sujeto a revisión'});
+   return {job,answers};
+  });
+  let payload;
+  try{
+   payload=prepareSecureRequest({
+    requestId,name:$('customerName').value,phone:$('customerPhone').value,
+    email:$('customerEmail').value,town:$('town').value,notes:$('details').value,
+    jobs,condition:$('surface').value,
+    materials:$('own').checked?'Los aporta el cliente':'Suministro por valorar',
+    waste:$('waste').checked?'Retirada solicitada':'No solicitada',
+    consent:$('contactConsent').checked,remoteConsent:$('remoteConsent').checked
+   });
+  }catch{
+   $('contactError').textContent='Revisa los datos, trabajos y autorizaciones antes de enviar.';
+   return;
+  }
+  const snapshot=JSON.stringify(payload);
+  if(lastSecureAttempt?.id===requestId&&lastSecureAttempt.snapshot!==snapshot){
+   $('contactError').textContent='Has modificado una solicitud que ya se intentó enviar. Prepara una nueva valoración antes de volver a enviarla.';
+   return;
+  }
+  if(lastSecureConfirmed?.id===requestId){
+   $('contactError').textContent='Esta solicitud ya está registrada. Referencia: '+requestId;
+   return;
+  }
+  lastSecureAttempt={id:requestId,snapshot};
+  $('sendSecure').disabled=true;
+  $('contactError').textContent='Verificando y enviando la solicitud...';
+  try{
+   const api=await loadTurnstile();
+   const token=await getTurnstileToken({api,siteKey:secureDeliveryConfig.turnstileSiteKey,container:$('jjTurnstile')});
+   const delivered=await sendSecureRequest({config:secureDeliveryConfig,payload,token});
+   if(delivered.ok){
+    lastSecureConfirmed={id:requestId};
+    $('contactError').textContent='Solicitud registrada correctamente. Referencia: '+delivered.id;
+   }else if(delivered.error==='reference_conflict'){
+    $('contactError').textContent='Ya hay otra solicitud con esta referencia. Contacta por correo o WhatsApp.';
+   }else{
+    $('contactError').textContent='No se ha podido confirmar la recepción. Puedes reintentar con la misma referencia o usar correo o WhatsApp.';
+   }
+  }catch{
+   $('contactError').textContent='No se ha podido verificar el envío. Utiliza correo o WhatsApp o reintenta más tarde.';
+  }finally{$('sendSecure').disabled=false;}
+  return;
+ }
  if(e.submitter?.value==='wa')window.open(result.whatsapp,'_blank','noopener,noreferrer');
  else window.location.href=result.mail;
 });

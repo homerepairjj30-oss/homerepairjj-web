@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {secureDeliveryConfig} from '../jj-secure-delivery-config.mjs';
+import {prepareSecureRequest,isSecureDeliveryConfigured,sendSecureRequest,getTurnstileToken} from '../jj-secure-delivery.mjs';
+
+const input=()=>({
+ requestId:'request_123456789012345678901234',name:'Cliente prueba',
+ email:'test@example.invalid',phone:'',town:'Tarragona',notes:'Cambiar un grifo',
+ jobs:[{job:'Grifería',answers:[{question:'Cantidad declarada',answer:'1 unidad'}]}],
+ condition:'Buen estado aparente',materials:'Suministro por valorar',
+ waste:'No solicitada',consent:true,remoteConsent:true
+});
+const config={enabled:true,endpoint:'https://jj-receptor.example.invalid/v1/requests',turnstileSiteKey:'PUBLIC_SITE_KEY'};
+test('configuración pública está desactivada; la web no expone envío hasta verificar backend',()=>{
+ assert.equal(secureDeliveryConfig.enabled,false);
+ assert.equal(isSecureDeliveryConfigured(secureDeliveryConfig),false);
+ const html=readFileSync(new URL('../asistente.html',import.meta.url),'utf8');
+ assert.match(html,/id="secureDelivery" hidden/);
+ assert.match(html,/secureDeliveryEnabled=isSecureDeliveryConfigured/);
+ assert.match(html,/id="remoteConsent"/);
+ assert.match(html,/sendSecureRequest\(\{config:secureDeliveryConfig,payload,token\}\)/);
+ assert.match(html,/id="servicePrivacyNotice"/);
+});
+test('solo se construye solicitud con permiso explícito y datos válidos',()=>{
+ const valid=prepareSecureRequest(input());
+ assert.equal(valid.requestId,input().requestId);
+ assert.equal(valid.jobs[0].answers[0].answer,'1 unidad');
+ assert.equal(valid.remoteConsent,undefined);
+ for(const patch of [{remoteConsent:false},{consent:false},{name:''},{email:''},{town:''},{notes:''},{requestId:'bad'},
+  {phone:'abc',email:''},{jobs:[]},{jobs:[{job:'Grifería',answers:[]},{job:'Grifería',answers:[]}]}]){
+  assert.throws(()=>prepareSecureRequest({...input(),...patch}));
+ }
+});
+test('no permite endpoint inseguro ni credenciales o parámetros',()=>{
+ assert.equal(isSecureDeliveryConfigured(config),true);
+ for(const endpoint of ['http://other.invalid/v1/requests','https://user:pass@host/v1/requests',
+  'https://host/v1/requests?name=José','https://host/other','https://host/v1/requests#secret']){
+  assert.equal(isSecureDeliveryConfigured({...config,endpoint}),false);
+ }
+ assert.equal(isSecureDeliveryConfigured({...config,enabled:false}),false);
+});
+test('no realiza peticiones cuando el receptor no está configurado',async()=>{
+ let calls=0;
+ const result=await sendSecureRequest({config:secureDeliveryConfig,payload:prepareSecureRequest(input()),token:'token',fetcher:()=>{calls++;throw Error('unexpected');}});
+ assert.equal(result.ok,false);assert.equal(calls,0);
+});
+test('solo afirma entrega ante confirmación inequívoca del servidor y referencia igual',async()=>{
+ const payload=prepareSecureRequest(input());let captures=[];
+ const fetcher=async(url,options)=>{captures.push({url,options});return Response.json({received:true,id:payload.requestId},{status:201});};
+ const sent=await sendSecureRequest({config,payload,token:'mock-token',fetcher});
+ assert.equal(sent.ok,true);assert.equal(sent.id,payload.requestId);
+ assert.equal(captures[0].options.credentials,'omit');
+ assert.equal(captures[0].options.redirect,'error');
+ const body=JSON.parse(captures[0].options.body);assert.equal(body.token,'mock-token');
+ assert.equal(body.email,'test@example.invalid');
+ assert.equal((await sendSecureRequest({config,payload,token:'token',fetcher:async()=>Response.json({received:true,id:'unrelated'})})).ok,false);
+ assert.equal((await sendSecureRequest({config,payload,token:'token',fetcher:async()=>Response.json({received:false,id:payload.requestId})})).ok,false);
+ assert.equal((await sendSecureRequest({config,payload,token:'token',fetcher:async()=>Response.json({error:'disabled'},{status:503})})).ok,false);
+ assert.equal((await sendSecureRequest({config,payload,token:'token',fetcher:async()=>Response.json({error:'reference_conflict'},{status:409})})).error,'reference_conflict');
+ assert.equal((await sendSecureRequest({config,payload,token:'token',fetcher:async()=>Response.json({error:'temporarily_unavailable'},{status:429})})).error,'temporarily_unavailable');
+ assert.equal((await sendSecureRequest({config,payload,token:'token',fetcher:async()=>{throw Error('offline')}})).error,'not_confirmed');
+});
+test('la verificación antispam requiere proveedor real y no admite ausencia',async()=>{
+ await assert.rejects(()=>getTurnstileToken({siteKey:'key',container:{},api:{}}),/verification_unavailable/);
+});
