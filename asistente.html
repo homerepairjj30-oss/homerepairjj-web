@@ -434,7 +434,7 @@ function loadTurnstile(){
  }
  return turnstileScript;
 }
-$('contactForm').addEventListener('submit',e=>{
+$('contactForm').addEventListener('submit',async e=>{
  e.preventDefault();
  $('contactError').textContent='';
  if($('result').hidden || !$('contactForm').reportValidity())return;
