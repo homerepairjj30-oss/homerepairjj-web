@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {Script} from 'node:vm';
 import {secureDeliveryConfig} from '../jj-secure-delivery-config.mjs';
 import {prepareSecureRequest,isSecureDeliveryConfigured,sendSecureRequest,getTurnstileToken} from '../jj-secure-delivery.mjs';
 
@@ -21,6 +22,8 @@ test('configuración pública está desactivada; la web no expone envío hasta v
  assert.match(html,/id="remoteConsent"/);
  assert.match(html,/sendSecureRequest\(\{config:secureDeliveryConfig,payload,token\}\)/);
  assert.match(html,/id="servicePrivacyNotice"/);
+ const script=html.split('<script type="module">')[1].split('</script>')[0].replace(/^\s*import [^\n]+;\s*$/gm,'');
+ assert.doesNotThrow(()=>new Script(script), 'el módulo del navegador debe analizarse sin errores de sintaxis');
 });
 test('solo se construye solicitud con permiso explícito y datos válidos',()=>{
  const valid=prepareSecureRequest(input());
