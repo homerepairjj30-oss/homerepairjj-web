@@ -114,6 +114,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 </nav>
 <script type="module">
 import {personalRequestLinks} from './jj-personal-request.mjs';
+import {trackWebActivity} from './jj-web-analytics-ui.mjs';
 import {secureDeliveryConfig} from './jj-secure-delivery-config.mjs';
 import {isSecureDeliveryConfigured,prepareSecureRequest,sendSecureRequest,getTurnstileToken} from './jj-secure-delivery.mjs';
 import {estimate} from './jj-estimate.mjs';
@@ -301,7 +302,7 @@ function renderCategories(){
  for(const cat of ['Todos',...Object.keys(groups),'Catálogo completo']){
   const b=document.createElement('button');b.type='button';b.className='category';
   b.textContent=cat;b.setAttribute('aria-pressed',String(cat===visible));
-  b.addEventListener('click',()=>{visible=cat;$('jobSearch').value='';renderCategories();renderTasks()});
+  b.addEventListener('click',()=>{visible=cat;$('jobSearch').value='';renderCategories();renderTasks();if(cat!=='Todos'&&cat!=='Catálogo completo')void trackWebActivity('category_interest',{category:cat});});
   $('choices').append(b);
  }
 }
@@ -411,6 +412,7 @@ $('form').addEventListener('submit',e=>{
  $('personalRequest').open=false;
  $('contactError').textContent='';
  $('result').hidden=false;
+ void trackWebActivity('quote_preview');
  $('result').scrollIntoView({behavior:'smooth',block:'start'});
 });
 const secureDeliveryEnabled=isSecureDeliveryConfigured(secureDeliveryConfig);
@@ -499,6 +501,7 @@ $('contactForm').addEventListener('submit',async e=>{
   }finally{$('sendSecure').disabled=false;}
   return;
  }
+ void trackWebActivity('contact_open');
  if(e.submitter?.value==='wa')window.open(result.whatsapp,'_blank','noopener,noreferrer');
  else window.location.href=result.mail;
 });
