@@ -15,6 +15,11 @@ test('sitio principal mantiene analítica desactivada por defecto',()=>{
  assert.equal(isWebAnalyticsConfigured(webAnalyticsConfig),false);
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  assert.match(html,/jj-widget\.js/);
+ assert.match(html,/jj-web-analytics-ui\.mjs/);
+ const assistant=readFileSync(new URL('../asistente.html',import.meta.url),'utf8');
+ assert.match(assistant,/import \{trackWebActivity\} from '\.\/jj-web-analytics-ui\.mjs';/);
+ for(const event of ['quote_preview','category_interest','contact_open'])assert.match(assistant,new RegExp("trackWebActivity\\('"+event+"'"));
+
 });
 test('solo HTTPS y ruta exacta sin credenciales ni parámetros',()=>{
  assert.equal(isWebAnalyticsConfigured(config),true);
