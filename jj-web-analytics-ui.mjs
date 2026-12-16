@@ -24,6 +24,11 @@ function collectInitialEvents(){
 
 function initializeConsentUI(){
  if(!client.isConfigured()||typeof document==='undefined'||!document.body)return;
+ // El clic abre un canal externo; NO equivale a una consulta enviada.
+ // Sin receptor configurado o sin consentimiento, record() no transmite nada.
+ document.addEventListener('click',event=>{
+  if(event.target?.closest?.('a[data-jj-track-contact]'))void client.record('contact_open');
+ });
  const styles=document.createElement('style');
  styles.textContent=`#jjAnalyticsPanel{position:fixed;left:16px;bottom:16px;z-index:9800;width:min(380px,calc(100vw - 32px));padding:16px;background:#fff;color:#243126;border:1px solid #d6d9ce;border-radius:16px;box-shadow:0 12px 32px #26312635;font:15px/1.45 system-ui,sans-serif}
  #jjAnalyticsPanel[hidden]{display:none}#jjAnalyticsPanel p{margin:0 0 12px}#jjAnalyticsPanel button{display:inline-block;margin:4px 8px 0 0;padding:10px 12px;border-radius:10px;background:#495c40;color:#fff;border:0;cursor:pointer;font:inherit}
