@@ -3,11 +3,12 @@ import {createWebAnalytics} from './jj-web-analytics.mjs';
 
 // Solo monta la interfaz cuando hay una ruta de analítica verificada.
 // En el despliegue actual el módulo permanece apagado: ni cookies ni peticiones.
+const safeStorage=key=>{try{return globalThis[key]??null;}catch{return null;}};
 const client=createWebAnalytics({
  config:webAnalyticsConfig,
  fetcher:(...args)=>fetch(...args),
- local:typeof localStorage==='undefined'?null:localStorage,
- session:typeof sessionStorage==='undefined'?null:sessionStorage,
+ local:safeStorage('localStorage'),
+ session:safeStorage('sessionStorage'),
  uuid:()=>globalThis.crypto?.randomUUID?.()
 });
 
