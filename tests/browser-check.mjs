@@ -8,6 +8,8 @@ try{
   const analyticsRequests=[];page.on('request',req=>{if(req.url().includes('/v1/analytics'))analyticsRequests.push(req.url());});
   await page.addInitScript(()=>{window.__opened=[];window.open=(...args)=>{window.__opened.push(args[0]);return null;};});
   await page.goto('http://127.0.0.1:8765/');
+  assert.equal(await page.getByRole('link',{name:'Pedir presupuesto con JJ'}).getAttribute('href'),'asistente.html');
+  assert.match(await page.getByRole('link',{name:'Escribir por WhatsApp'}).getAttribute('href'),/^https:\/\/wa\.me\/34614064358/);
   assert.equal(await page.locator('#jjAnalyticsPanel').count(),0,'No mostrar consentimiento antes de configurar receptor');
   const widget=page.locator('#jj-widget');
   const panel=widget.locator('#jj-panel');
@@ -126,6 +128,13 @@ try{
   assert.match(await page.locator('#out').innerText(),/Cambiar pulsador de cisterna: 2 unidades/);
   assert.match(await page.locator('#out').innerText(),/Cambio de cinta de persiana: 1 unidades/);
   assert.equal(await page.locator('#approvedSection').isVisible(),false);
+  // Contacto debe funcionar incluso sin el asistente y sin activar analítica.
+  await page.goto('http://127.0.0.1:8765/contacto.html');
+  assert.equal(await page.getByRole('link',{name:'Llamar por teléfono'}).getAttribute('href'),'tel:+34614064358');
+  assert.match(await page.getByRole('link',{name:'Escribir por WhatsApp'}).getAttribute('href'),/^https:\/\/wa\.me\/34614064358/);
+  assert.match(await page.getByRole('link',{name:'Enviar un correo'}).getAttribute('href'),/^mailto:home\.repair\.jj30@gmail\.com/);
+  assert.equal(await page.getByRole('link',{name:'Preparar una valoración con JJ'}).getAttribute('href'),'asistente.html');
+  assert.equal(await page.locator('#jjAnalyticsPanel').count(),0);
   assert.deepEqual(errors,[]);
   assert.deepEqual(analyticsRequests,[],'Ningún dato analítico sale de la web sin activar');
   assert.equal(await page.evaluate(()=>localStorage.getItem('jj_analytics_consent_v1')),null);
