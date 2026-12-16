@@ -9,6 +9,25 @@
 | Web pública | `homerepairjj30-oss/homerepairjj-web` — `respaldo-web-estable-20261216` | `36eff2f13d4d8c27f6e8f2b02b1ec94fc45cc8fa` |
 | Código privado receptor / integración app | `homerepairjj30-oss/homerepairjj-app` — `respaldo-integracion-web-app-20261216` | `59872c79c01026d7d73b110645b76034989c40b2` |
 
+## Respaldo adicional de cierre de la web pública — 16/12/2026
+
+Con los accesos directos a presupuesto, WhatsApp, correo y teléfono ya publicados y las pruebas de despliegue y dominio correctas, se han fijado nuevos puntos de recuperación **sin alterar los originales**:
+
+| Elemento | Rama de respaldo fijada | SHA inmutable |
+| --- | --- | --- |
+| Web pública, interfaz de contacto validada | `respaldo-web-publicada-contacto-20261216` | `143c799b43ea8451a6cf9d81ef784dbd012e5c4f` |
+| Integración privada con eventos de aviso preparados | `respaldo-integracion-verificada-20261216` del repositorio `homerepairjj-app` | `c728c77413035300adedd68260711ec1670f415c` |
+
+Verificaciones del commit público guardado (todas `success`):
+- Asistente: https://github.com/homerepairjj30-oss/homerepairjj-web/actions/runs/49841462874
+- Navegador móvil/escritorio: https://github.com/homerepairjj30-oss/homerepairjj-web/actions/runs/49841462949
+- Publicación Pages: https://github.com/homerepairjj30-oss/homerepairjj-web/actions/runs/49841459343
+- Auditoría del dominio `homerepairjj.es`: https://github.com/homerepairjj30-oss/homerepairjj-web/actions/runs/49841462944
+
+La web posterior puede incorporar comprobaciones de integridad sin cambiar el respaldo fijado.
+**Esta copia sigue residiendo en GitHub.** Para tener también una copia fuera de GitHub, descargar y custodiar un ZIP del repositorio desde el commit de respaldo.
+El envío automático, las notificaciones FCM y las estadísticas no están activados ni probados en producción.
+
 Las ramas de respaldo apuntan a commits **precisos**, distintos de las ramas de desarrollo que siguen avanzando. No modificarlas ni fusionar directamente en ellas. Los historiales Git y PR también conservan versiones anteriores. **No son una copia fuera de GitHub**; para una copia independiente, exportar un ZIP de la web y conservarlo fuera del proveedor.
 
 ## Pruebas que se han superado sobre la web guardada
