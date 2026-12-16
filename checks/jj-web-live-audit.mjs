@@ -1,0 +1,51 @@
+// Lectura pública, sin credenciales ni formularios, para comprobar qué web se
+// entrega realmente por Cloudflare y que el receptor privado sigue cerrado.
+export const siteOrigin='https://homerepairjj.es';
+export const workerUrl='https://jj-receptor-pruebas.home-repair-jj30-cd4.workers.dev/v1/requests';
+
+async function readOnly(fetcher,url){
+ try{
+  const response=await fetcher(url,{
+   method:'GET',redirect:'error',cache:'no-store',credentials:'omit',
+   referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)
+  });
+  return {status:response.status,text:(await response.text()).slice(0,250000)};
+ }catch{
+  return {status:0,text:''};
+ }
+}
+
+export async function inspectPublicReadiness({fetcher=fetch}={}){
+ if(typeof fetcher!=='function')throw Error('fetcher_required');
+ const checks=[];
+ const check=(name,ok)=>checks.push({name,ok:ok===true});
+ const [home,assistant,contact,secure,analytics,worker]=await Promise.all([
+  readOnly(fetcher,siteOrigin+'/'),
+  readOnly(fetcher,siteOrigin+'/asistente.html'),
+  readOnly(fetcher,siteOrigin+'/contacto.html'),
+  readOnly(fetcher,siteOrigin+'/jj-secure-delivery-config.mjs'),
+  readOnly(fetcher,siteOrigin+'/jj-web-analytics-config.mjs'),
+  readOnly(fetcher,workerUrl)
+ ]);
+ check('web_principal_accesible',home.status===200&&/Home Repair JJ/.test(home.text));
+ check('version_actual_de_la_portada',home.status===200&&/jj-web-analytics-ui\.mjs/.test(home.text));
+ check('asistente_jj_accesible',assistant.status===200&&/id="contactForm"/.test(assistant.text)&&/jj-secure-delivery-config\.mjs/.test(assistant.text));
+ check('contacto_con_acceso_a_jj',contact.status===200&&/Preparar una valoración con JJ/.test(contact.text));
+ check('envio_automatico_publico_apagado',secure.status===200&&/enabled\s*:\s*false\b/.test(secure.text)&&/endpoint\s*:\s*''/.test(secure.text));
+ check('estadisticas_publicas_apagadas',analytics.status===200&&/enabled\s*:\s*false\b/.test(analytics.text)&&/endpoint\s*:\s*''/.test(analytics.text));
+ let workerDisabled=false;
+ if(worker.status===503){
+  try{workerDisabled=JSON.parse(worker.text)?.receptorActivo===false;}catch{}
+ }
+ check('receptor_de_pruebas_cerrado',workerDisabled);
+ return {ok:checks.every(x=>x.ok),checks,
+  note:'La comprobación es solo de lectura. NO valida Turnstile, escritura Firebase, avisos móviles ni estadísticas reales.'};
+}
+
+const cli=process.argv[1]&&import.meta.url.endsWith('/'+process.argv[1].split(/[\\/]/).pop());
+if(cli){
+ const report=await inspectPublicReadiness();
+ for(const row of report.checks)console.log((row.ok?'OK  ':'FAIL')+' '+row.name);
+ console.log(report.note);
+ if(!report.ok)process.exitCode=1;
+}
