@@ -5,8 +5,10 @@ try{
  for(const viewport of [{width:390,height:844},{width:1366,height:900}]){
   const page=await browser.newPage({viewport});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const analyticsRequests=[];page.on('request',req=>{if(req.url().includes('/v1/analytics'))analyticsRequests.push(req.url());});
   await page.addInitScript(()=>{window.__opened=[];window.open=(...args)=>{window.__opened.push(args[0]);return null;};});
   await page.goto('http://127.0.0.1:8765/');
+  assert.equal(await page.locator('#jjAnalyticsPanel').count(),0,'No mostrar consentimiento antes de configurar receptor');
   const widget=page.locator('#jj-widget');
   const panel=widget.locator('#jj-panel');
   await panel.waitFor({state:'visible',timeout:8000});
@@ -21,6 +23,7 @@ try{
   await widget.getByRole('button',{name:'Abrir asistente JJ'}).click();
   await widget.getByRole('link',{name:'Cuéntame qué necesitas'}).click();
   await page.waitForURL('**/asistente.html');
+  assert.equal(await page.locator('#jjAnalyticsPanel').count(),0,'No activar estadísticas sin backend');
 
   await page.locator('#tasks input[value="Grifería"]').check();
   await page.locator('#tasks input[value="Pintar paredes"]').check();
@@ -124,6 +127,8 @@ try{
   assert.match(await page.locator('#out').innerText(),/Cambio de cinta de persiana: 1 unidades/);
   assert.equal(await page.locator('#approvedSection').isVisible(),false);
   assert.deepEqual(errors,[]);
+  assert.deepEqual(analyticsRequests,[],'Ningún dato analítico sale de la web sin activar');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('jj_analytics_consent_v1')),null);
   await page.close();
  }
 }finally{await browser.close();}
