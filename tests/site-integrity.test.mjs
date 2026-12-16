@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {existsSync,readFileSync,statSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {resolve,dirname} from 'node:path';
+import {secureDeliveryConfig} from '../jj-secure-delivery-config.mjs';
+import {webAnalyticsConfig} from '../jj-web-analytics-config.mjs';
+
+// Verifica enlaces locales y documentos sin visitar dominios externos
+// ni enviar formularios de prueba con datos de clientes.
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
+const pages=['index.html','asistente.html','contacto.html',
+ 'aviso-legal.html','privacidad.html','cookies.html','accesibilidad.html'];
+const site='https://homerepairjj.es';
+
+function localReferences(html,page){
+ const refs=[];
+ const re=/<(?:a|link|script|img)\b[^>]*?\b(?:href|src)\s*=\s*["']([^"']+)["'][^>]*>/gi;
+ for(const [,raw] of html.matchAll(re)){
+  if(/^javascript:/i.test(raw))throw Error('Enlace inseguro javascript: en '+page);
+  if(/^(?:mailto:|tel:|data:)/i.test(raw))continue;
+  const url=new URL(raw,site+'/'+page);
+  if(url.origin!==site)continue; // No prometer que los servicios externos respondan.
+  const path=decodeURIComponent(url.pathname.slice(1))||'index.html';
+  refs.push({raw,path,fragment:decodeURIComponent(url.hash.slice(1))});
+ }
+ return refs;
+}
+
+test('cada página interna, icono, estilo y módulo enlazados existe',()=>{
+ let checked=0;
+ for(const page of pages){
+  const filename=resolve(root,page);
+  assert.ok(existsSync(filename),'Página ausente: '+page);
+  const html=readFileSync(filename,'utf8');
+  assert.match(html,/<html\b/i,'HTML incompleto: '+page);
+  assert.match(html,/<title\b/i,'Falta título: '+page);
+  for(const ref of localReferences(html,page)){
+   const target=resolve(root,ref.path);
+   assert.ok(target===root||target.startsWith(root+'/'),'Ruta no permitida: '+ref.raw);
+   assert.ok(existsSync(target),'Enlace roto en '+page+': '+ref.raw);
+   assert.ok(statSync(target).isFile(),'El enlace no apunta a un archivo: '+ref.raw);
+   if(ref.fragment){
+    const targetHtml=readFileSync(target,'utf8');
+    assert.ok(new RegExp('\\bid\\s*=\\s*["\\\']'+ref.fragment.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'["\\\']').test(targetHtml),
+     'Ancla inexistente en '+page+': '+ref.raw);
+   }
+   checked++;
+  }
+ }
+ assert.ok(checked>=30,'Se han comprobado menos enlaces de los esperados');
+});
+
+test('la web conserva todos los canales manuales de contacto',()=>{
+ const home=readFileSync(resolve(root,'index.html'),'utf8');
+ const contact=readFileSync(resolve(root,'contacto.html'),'utf8');
+ assert.match(home,/Pedir presupuesto con JJ/);
+ assert.match(home,/href="asistente\.html"/);
+ assert.match(home,/wa\.me\/34614064358/);
+ assert.match(contact,/tel:\+34614064358/);
+ assert.match(contact,/mailto:home\.repair\.jj30@gmail\.com/);
+ assert.match(contact,/wa\.me\/34614064358/);
+ assert.match(contact,/confirma el envío/i);
+});
+
+test('las dos integraciones opcionales siguen apagadas hasta validación real',()=>{
+ assert.equal(secureDeliveryConfig.enabled,false);
+ assert.equal(secureDeliveryConfig.endpoint,'');
+ assert.equal(webAnalyticsConfig.enabled,false);
+ assert.equal(webAnalyticsConfig.endpoint,'');
+});
