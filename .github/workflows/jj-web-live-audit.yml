@@ -1,0 +1,30 @@
+name: Auditar web JJ publicada (solo lectura)
+on:
+  push:
+    paths:
+      - 'checks/jj-web-live-audit.mjs'
+      - 'tests/jj-live-audit.test.mjs'
+      - '.github/workflows/jj-web-live-audit.yml'
+  pull_request:
+    paths:
+      - 'checks/jj-web-live-audit.mjs'
+      - 'tests/jj-live-audit.test.mjs'
+      - '.github/workflows/jj-web-live-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validar que la auditoría falla cerrado sin escribir datos
+        run: node --test tests/jj-live-audit.test.mjs
+      - name: Comprobar dominio público y receptor de pruebas cerrados
+        run: node checks/jj-web-live-audit.mjs
