@@ -29,8 +29,10 @@ export async function inspectPublicReadiness({fetcher=fetch}={}){
  ]);
  check('web_principal_accesible',home.status===200&&/Home Repair JJ/.test(home.text));
  check('version_actual_de_la_portada',home.status===200&&/jj-web-analytics-ui\.mjs/.test(home.text));
+ check('portada_con_presupuesto_visible',home.status===200&&/Pedir presupuesto con JJ/.test(home.text)&&/data-jj-track-contact/.test(home.text));
  check('asistente_jj_accesible',assistant.status===200&&/id="contactForm"/.test(assistant.text)&&/jj-secure-delivery-config\.mjs/.test(assistant.text));
  check('contacto_con_acceso_a_jj',contact.status===200&&/Preparar una valoración con JJ/.test(contact.text));
+ check('contacto_directo_telefono_y_whatsapp',contact.status===200&&/href="tel:\+34614064358"/.test(contact.text)&&/Escribir por WhatsApp/.test(contact.text)&&/data-jj-track-contact/.test(contact.text));
  check('envio_automatico_publico_apagado',secure.status===200&&/enabled\s*:\s*false\b/.test(secure.text)&&/endpoint\s*:\s*''/.test(secure.text));
  check('estadisticas_publicas_apagadas',analytics.status===200&&/enabled\s*:\s*false\b/.test(analytics.text)&&/endpoint\s*:\s*''/.test(analytics.text));
  let workerDisabled=false;
