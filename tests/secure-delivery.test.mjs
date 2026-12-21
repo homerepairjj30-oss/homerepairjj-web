@@ -73,3 +73,22 @@ test('acepta descripciones en varias líneas sin enviar caracteres de control',(
  assert.equal(prepareSecureRequest({...input(),notes}).notes,'Revisar grifo Cambiar llave Medir lavabo');
  for(const bad of ['\n\r','a\u0000b',5,'x'.repeat(1801)])assert.throws(()=>prepareSecureRequest({...input(),notes:bad}));
 });
+
+test('un fallo de carga de Turnstile permite reintentar sin perder el formulario',async()=>{
+ const {loadTurnstile}=await import('../jj-secure-delivery.mjs');
+ let removed=0;
+ const host={},scripts=[];
+ const page={head:{append:s=>scripts.push(s)},createElement:()=>({remove(){removed++}})};
+ const first=loadTurnstile({page,host});
+ assert.equal(first,loadTurnstile({page,host}));
+ scripts[0].onerror();
+ await assert.rejects(first,/verification_unavailable/);
+ await assert.rejects(loadTurnstile({page,host,timeoutMs:5}),/verification_unavailable/);
+ assert.equal(removed,2);
+ const retry=loadTurnstile({page,host});
+ host.turnstile={render(){}};
+ scripts[2].onload();
+ assert.equal(await retry,host.turnstile);
+ assert.equal(await loadTurnstile({page,host}),host.turnstile);
+ assert.equal(scripts.length,3);
+});

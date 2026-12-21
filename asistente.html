@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 25345)
+Total output lines: 510
+
 <!doctype html>
 <html lang="es">
 <head>
@@ -70,7 +73,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <fieldset>
 <legend>Antes de continuar</legend>
 <label><input type="checkbox" id="ack" required>Entiendo que recibiré una valoración orientativa o una solicitud pendiente de revisión, y que el importe definitivo puede variar tras una visita.</label>
-<p class="muted">Consulta la <a href="./privacidad.html" target="_blank" rel="noopener noreferrer">información de privacidad</a>. Tus respuestas se procesan en esta página y solo se compartirán cuando tú elijas abrir WhatsApp o tu correo. Podrás revisar el texto antes de enviarlo.</p>
+<p class="muted">Consulta la <a href="./privacidad.html" target="_blank" rel="noopener noreferrer">información de privacidad</a>. <span id="sharingNotice">Tus respuestas se procesan en esta página y solo se compartirán cuando tú elijas abrir WhatsApp o tu correo. Podrás revisar el texto antes de enviarlo.</span></p>
 </fieldset>
 <p id="error" role="alert" aria-live="assertive"></p>
 <button type="submit">Preparar mi solicitud</button>
@@ -91,6 +94,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <p id="contactError" role="alert" aria-live="polite"></p>
 <div id="secureDelivery" hidden>
 <label><input type="checkbox" id="remoteConsent">Autorizo el envío y registro de mis datos y trabajos en la bandeja privada de Home Repair JJ para que puedan responder a mi solicitud. <a href="privacidad.html" target="_blank" rel="noopener noreferrer">Privacidad</a>.</label>
+<p class="muted">Si eliges el envío directo, Cloudflare Turnstile comprobará que la solicitud no es automática. Si la comprobación es correcta, Home Repair JJ guardará la solicitud en su bandeja privada de Firebase. También puedes usar el correo o WhatsApp.</p>
 <div id="jjTurnstile"></div>
 <button type="submit" value="remote" id="sendSecure">Enviar solicitud a Home Repair JJ</button>
 <p class="muted">Se mostrará una referencia solo cuando el servidor confirme el registro. Si falla, puedes usar correo o WhatsApp.</p>
@@ -116,7 +120,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 import {personalRequestLinks} from './jj-personal-request.mjs';
 import {trackWebActivity} from './jj-web-analytics-ui.mjs';
 import {secureDeliveryConfig} from './jj-secure-delivery-config.mjs';
-import {isSecureDeliveryConfigured,prepareSecureRequest,sendSecureRequest,getTurnstileToken} from './jj-secure-delivery.mjs';
+import {isSecureDeliveryConfigured,prepareSecureRequest,sendSecureRequest,getTurnstileToken,loadTurnstile} from './jj-secure-delivery.mjs';
 import {estimate} from './jj-estimate.mjs';
 import {approvedSimpleJobs,approvedSimpleQuote,simulateApprovedVAT} from './jj-approved-simple-prices.mjs';
 // Seguridad comercial: sin autorización expresa NO hay tarifas expuestas públicamente.
@@ -418,24 +422,11 @@ $('form').addEventListener('submit',e=>{
 const secureDeliveryEnabled=isSecureDeliveryConfigured(secureDeliveryConfig);
 if(secureDeliveryEnabled){
  $('secureDelivery').hidden=false;
+ $('sharingNotice').textContent='Puedes calcular una estimación en esta página sin enviar tus respuestas. Después puedes elegir entre WhatsApp, correo o envío directo a Home Repair JJ.';
  $('deliveryNotice').textContent='El envío automático se registra solo tras tu autorización y confirmación del servidor. Correo y WhatsApp siguen requiriendo que confirmes el envío en esas aplicaciones.';
- $('servicePrivacyNotice').textContent='El cálculo orientativo se realiza en el navegador. Solo la solicitud personalizada que autorices y envíes se transmite al receptor privado; no se recogen fotos.';
+ $('servicePrivacyNotice').textContent='El cálculo orientativo se realiza en el navegador. Solo la solicitud personalizada que autorices y envíes se transmite al receptor privado. No se recogen fotos.';
 }
-let lastSecureAttempt=null,lastSecureConfirmed=null,turnstileScript=null;
-function loadTurnstile(){
- if(globalThis.turnstile)return Promise.resolve(globalThis.turnstile);
- if(!turnstileScript){
-  turnstileScript=new Promise((resolve,reject)=>{
-   const script=document.createElement('script');
-   script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-   script.async=true;
-   script.onload=()=>globalThis.turnstile?resolve(globalThis.turnstile):reject(Error('verification_unavailable'));
-   script.onerror=()=>reject(Error('verification_unavailable'));
-   document.head.append(script);
-  });
- }
- return turnstileScript;
-}
+let lastSecureAttempt=null,lastSecureConfirmed=null;
 $('contactForm').addEventListener('submit',async e=>{
  e.preventDefault();
  $('contactError').textContent='';
