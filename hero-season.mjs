@@ -1,0 +1,69 @@
+/** Calendario decorativo de Home Repair JJ, según la hora de España peninsular.
+ * Cambiar MANUAL_THEME a una estación válida permite una excepción editorial.
+ * "auto" vuelve al calendario normal. No almacena datos ni conecta con servicios. */
+const MANUAL_THEME = 'auto';
+const THEMES = new Set(['christmas', 'winter', 'spring', 'summer', 'autumn', 'original']);
+const PHOTOS = {
+  christmas:'hero-navidad.webp',
+  winter:'hero-invierno.webp',
+  spring:'hero-primavera.webp',
+  summer:'hero-verano.webp',
+  autumn:'hero-otono.webp'
+};
+const madridCalendar = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Madrid', month: 'numeric', day: 'numeric'
+});
+
+export function getSeason(date = new Date(), override = MANUAL_THEME) {
+  if (THEMES.has(override)) return override;
+  const parts = madridCalendar.formatToParts(date);
+  const month = Number(parts.find(p => p.type === 'month').value);
+  const day = Number(parts.find(p => p.type === 'day').value);
+  const md = month * 100 + day;
+  if (md >= 1201 || md <= 106) return 'christmas';
+  if (md < 320) return 'winter';
+  if (md < 621) return 'spring';
+  if (md < 923) return 'summer';
+  return 'autumn';
+}
+
+export function applySeason(hero, date = new Date(), override = MANUAL_THEME) {
+  if (!hero) return;
+  const season = getSeason(date, override);
+  if (hero.dataset.jjSeason === season) return;
+  hero.dataset.jjSeason = season;
+  delete hero.dataset.jjSeasonPhoto;
+  if (PHOTOS[season]) {
+    // Keep the original photo if the seasonal asset is unavailable.
+    const picture = new hero.ownerDocument.defaultView.Image();
+    picture.onload = () => {
+      if (hero.dataset.jjSeason === season) hero.dataset.jjSeasonPhoto = 'ready';
+    };
+    picture.src = new URL('./assets/' + PHOTOS[season], import.meta.url).href;
+  }
+  hero.querySelector('.jj-season-particles')?.remove();
+  if (season === 'original' || season === 'summer') return;
+  const layer = hero.ownerDocument.createElement('div');
+  layer.className = 'jj-season-particles';
+  layer.setAttribute('aria-hidden', 'true');
+  const count = season === 'christmas' ? 22 : 12;
+  for (let n = 0; n < count; n++) {
+    const particle = hero.ownerDocument.createElement('i');
+    particle.style.setProperty('--x', ((n * 37 + 5) % 97) + '%');
+    particle.style.setProperty('--y', ((n * 61 + 8) % 95) + '%');
+    particle.style.setProperty('--size', (3 + n % 5) + 'px');
+    particle.style.setProperty('--drift', ((n % 2 ? -1 : 1) * (12 + n % 5 * 5)) + 'px');
+    particle.style.setProperty('--delay', (-n % 7 * 0.53) + 's');
+    particle.style.setProperty('--angle', (n * 23 % 150) + 'deg');
+    layer.append(particle);
+  }
+  hero.prepend(layer);
+}
+
+if (typeof document !== 'undefined') {
+  const update = () => applySeason(document.querySelector('.hero'));
+  update();
+  // Refresh if the page remains open overnight; no network or tracking.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) update(); });
+  window.setInterval(update, 60_000);
+}
