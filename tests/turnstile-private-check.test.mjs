@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {checkTurnstile} from '../jj-diagnostico-turnstile.mjs';
+const now=1700000000000,key=(now+120000)+'.'+'a'.repeat(64);
+function widget(){let options;return {render(_c,o){options=o;assert.equal(o.action,'jj_request');return 1},execute(){queueMicrotask(()=>options.callback('mock-token'))},remove(){}};}
+test('requires a current temporary key before challenge',async()=>{
+ for(const bad of ['',(now-1)+'.'+'a'.repeat(64),(now+300001)+'.'+'a'.repeat(64)]){
+  assert.equal((await checkTurnstile({key:bad,now:()=>now})).ok,false);
+ }
+});
+test('posts challenge to fixed receiver, avoids storage, requires explicit confirmation',async()=>{
+ const result=await checkTurnstile({key,container:{},api:widget(),now:()=>now,fetcher:async(url,opts)=>{
+  assert.equal(url,'https://jj-receptor-pruebas.home-repair-jj30-cd4.workers.dev/__jj_turnstile_check');
+  assert.equal(opts.headers.Authorization,'Bearer '+key);assert.equal(opts.body,'mock-token');
+  assert.equal(opts.credentials,'omit');assert.equal(opts.cache,'no-store');
+  return Response.json({verified:true});
+ }});
+ assert.deepEqual(result,{ok:true});
+ for(const response of [Response.json({verified:false}),Response.json({verified:true},{status:403}),Response.json({})]){
+  const r=await checkTurnstile({key,container:{},api:widget(),now:()=>now,fetcher:async()=>response});assert.equal(r.ok,false);
+ }
+});
