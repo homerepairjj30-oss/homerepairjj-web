@@ -39,3 +39,17 @@ test('a challenge finishing after expiry never sends a token',async()=>{
  assert.equal(result.reason,'expired');
  assert.equal(calls,0);
 });
+
+test('integrated test requires an exact receipt and never posts customer fields',async()=>{
+ const id='jj_private_probe_'+(await publicCode(key)).slice(14,46);
+ const run=async(status,data)=>checkTurnstile({key,container:{},api:widget(),delivery:true,now:()=>now,fetcher:async(url,opts)=>{
+  assert.equal(url,'https://jj-receptor-pruebas.home-repair-jj30-cd4.workers.dev/__jj_delivery_check');
+  assert.equal(opts.body,'mock-token');
+  assert.equal(opts.credentials,'omit');
+  return Response.json(data,{status});
+ }});
+ assert.deepEqual(await run(201,{received:true,id}),{ok:true,id});
+ for(const data of [{verified:true},{received:true,id:'wrong'},{received:false,id}])assert.equal((await run(201,data)).ok,false);
+ assert.equal((await run(200,{received:true,id})).ok,false);
+ assert.deepEqual(await run(409,{}),{ok:false,reason:'duplicate'});
+});
