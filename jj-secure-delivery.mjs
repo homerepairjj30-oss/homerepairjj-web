@@ -75,3 +75,29 @@ export async function getTurnstileToken({siteKey,container,api,timeoutMs=120000}
   }catch{finish(null);}
  });
 }
+
+// Carga bajo demanda tras el consentimiento. Un fallo de red no bloquea el reintento.
+let pendingWidget=null;
+export function loadTurnstile({page=globalThis.document,host=globalThis,timeoutMs=15000}={}){
+ if(host.turnstile?.render)return Promise.resolve(host.turnstile);
+ if(pendingWidget)return pendingWidget;
+ pendingWidget=new Promise((resolve,reject)=>{
+  const script=page.createElement('script');
+  let ended=false;
+  const finish=ok=>{
+   if(ended)return;
+   ended=true;
+   clearTimeout(timer);
+   script.onload=script.onerror=null;
+   if(ok&&host.turnstile?.render)resolve(host.turnstile);
+   else{script.remove();reject(Error('verification_unavailable'));}
+  };
+  const timer=setTimeout(()=>finish(false),timeoutMs);
+  script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+  script.async=true;
+  script.onload=()=>finish(true);
+  script.onerror=()=>finish(false);
+  try{page.head.append(script);}catch{finish(false);}
+ }).finally(()=>{pendingWidget=null;});
+ return pendingWidget;
+}
