@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {checkTurnstile,createTemporaryKey} from '../jj-diagnostico-turnstile.mjs';
+import {checkTurnstile,createTemporaryKey,publicCode} from '../jj-diagnostico-turnstile.mjs';
 const now=1700000000000,key=(now+120000)+'.'+'a'.repeat(64);
 function widget(){let options;return {render(_c,o){options=o;assert.equal(o.action,'jj_request');return 1},execute(){queueMicrotask(()=>options.callback('mock-token'))},remove(){}};}
 test('requires a current temporary key before challenge',async()=>{
@@ -23,4 +23,19 @@ test('posts challenge to fixed receiver, avoids storage, requires explicit confi
 
 test('temporary key uses 32 random bytes, exact five-minute validity and no external source',()=>{
  assert.equal(createTemporaryKey(()=>now,{getRandomValues:b=>{b.fill(0xa5);return b}}),(now+300000)+'.'+'a5'.repeat(32));
+});
+
+test('the public code includes only expiration and a fingerprint of the full key',async()=>{
+ const {createHash}=await import('node:crypto');
+ const code=await publicCode(key);
+ assert.equal(code,key.slice(0,14)+createHash('sha256').update(key).digest('hex'));
+ assert.notEqual(code,key);
+});
+test('a challenge finishing after expiry never sends a token',async()=>{
+ let time=now,calls=0;
+ const api=widget(),execute=api.execute;
+ api.execute=()=>{time+=120000;execute();};
+ const result=await checkTurnstile({key,api,container:{},now:()=>time,fetcher:()=>{calls++;}});
+ assert.equal(result.reason,'expired');
+ assert.equal(calls,0);
 });

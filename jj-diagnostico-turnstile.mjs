@@ -16,22 +16,64 @@ export async function checkTurnstile({key,container,api,fetcher=fetch,now=Date.n
   const data=await res.json();return data?.verified===true?{ok:true}:{ok:false,reason:'not_verified'};
  }catch{return {ok:false,reason:'not_verified'};}
 }
-if(typeof document!=='undefined'){
- const button=document.getElementById('start'),keyInput=document.getElementById('key'),status=document.getElementById('status');
- const generate=document.getElementById('generate'),copy=document.getElementById('copy');
- if(location.origin!=='https://homerepairjj.es'){button.disabled=true;generate.disabled=true;copy.disabled=true;status.textContent='Esta prueba requiere el dominio oficial.';}
- else {
- generate.addEventListener('click',()=>{if(button.disabled)return;keyInput.value=createTemporaryKey();status.textContent='Clave generada. Configúrala en el Worker de pruebas y comprueba antes de que caduque.';});
- copy.addEventListener('click',async()=>{if(button.disabled||!keyInput.value)return;try{await navigator.clipboard.writeText(keyInput.value);status.textContent='Clave temporal copiada.';}catch{keyInput.focus();keyInput.select();status.textContent='Selecciona y copia la clave temporal manualmente.';}});
- button.addEventListener('click',async()=>{
-  if(button.disabled)return;
-  button.disabled=true;keyInput.disabled=true;
-  const key=keyInput.value.trim();keyInput.value='';
-  status.textContent='Comprobando la protección; completa el desafío si se solicita.';
-  try{
-   const r=await checkTurnstile({key,container:document.getElementById('challenge'),api:window.turnstile});
-   status.textContent=r.ok?'Protección Turnstile confirmada. No se ha registrado ninguna solicitud.':r.reason==='invalid_key'||r.reason==='expired'?'Clave temporal inválida o caducada.':'No se ha podido confirmar la protección. No se ha registrado ninguna solicitud.';
-  }finally{button.disabled=false;keyInput.disabled=false;}
+export async function publicCode(key){
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key));
+ return key.slice(0,14)+Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+}
+function loadWidget(){
+ if(window.turnstile?.render)return Promise.resolve(window.turnstile);
+ return new Promise((resolve,reject)=>{
+  const script=document.createElement('script');
+  const timer=setTimeout(()=>{script.remove();reject(Error('timeout'));},15000);
+  script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+  script.onload=()=>{clearTimeout(timer);resolve(window.turnstile);};
+  script.onerror=()=>{clearTimeout(timer);script.remove();reject(Error('load'));};
+  document.head.appendChild(script);
  });
+}
+if(typeof document!=='undefined'){
+ const byId=id=>document.getElementById(id);
+ const start=byId('start'),code=byId('code'),status=byId('status'),generate=byId('generate'),copy=byId('copy');
+ let key='',timer;
+ function reset(message){
+  clearTimeout(timer);
+  key='';code.value='';start.disabled=copy.disabled=true;
+  status.textContent=message;
+ }
+ if(location.origin!=='https://homerepairjj.es'||window.top!==window.self){
+  generate.disabled=true;
+  reset('Abre la página directamente en el dominio oficial.');
+ }else{
+  window.addEventListener('pagehide',()=>reset('Genera un nuevo código de prueba.'));
+  generate.addEventListener('click',async()=>{
+   generate.disabled=true;
+   reset('');
+   try{
+    key=createTemporaryKey();
+    code.value=await publicCode(key);
+    const expires=Number(key.split('.')[0]);
+    timer=setTimeout(()=>reset('El código ha caducado. Genera otro para repetir la prueba.'),expires-Date.now());
+    start.disabled=copy.disabled=false;
+    status.textContent='Código válido hasta las '+new Date(expires).toLocaleTimeString('es-ES')+'.';
+   }catch{reset('No se pudo generar el código en este navegador.');}
+   finally{generate.disabled=false;}
+  });
+  copy.addEventListener('click',async()=>{
+   try{await navigator.clipboard.writeText(code.value);status.textContent='Código público copiado. Pégalo en GitHub Actions.';}
+   catch{code.focus();code.select();status.textContent='Copia el código público seleccionado.';}
+  });
+  start.addEventListener('click',async()=>{
+   if(!key||start.disabled)return;
+   start.disabled=generate.disabled=copy.disabled=true;
+   status.textContent='Comprobando la protección. Completa el desafío si se solicita.';
+   try{
+    const api=await loadWidget();
+    const r=await checkTurnstile({key,container:byId('challenge'),api});
+    if(r.ok)reset('Protección Turnstile confirmada. No se ha registrado ninguna solicitud.');
+    else if(!key||r.reason==='expired')reset('Código caducado. Genera uno nuevo.');
+    else status.textContent='Sin confirmar. Comprueba en GitHub que la prueba está lista y vuelve a intentarlo antes de que caduque el código.';
+   }catch{if(key)status.textContent='No se ha podido cargar Cloudflare Turnstile. Comprueba la conexión.';}
+   finally{generate.disabled=false;start.disabled=copy.disabled=!key;}
+  });
  }
 }
