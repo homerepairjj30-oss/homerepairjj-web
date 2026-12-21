@@ -27,8 +27,7 @@ export function getSeason(date = new Date(), override = MANUAL_THEME) {
   return 'autumn';
 }
 
-// Decorative elements never receive pointer events; the snow button is separate.
-let snowObserver;
+// Decorative elements never receive pointer events.
 function createLights(doc, container) {
   if (!container) return;
   const lights = doc.createElement('div');
@@ -44,26 +43,9 @@ function createLights(doc, container) {
 
 function addChristmasDetails(hero) {
   const doc = hero.ownerDocument;
-  const control = doc.createElement('button');
-  control.type = 'button';
-  control.className = 'jj-snow-toggle';
-  control.textContent = 'Pausar nieve';
-  control.setAttribute('aria-controls', 'jj-snow-layer');
-  control.addEventListener('click', () => {
-    const paused = hero.dataset.jjSnowPaused !== 'true';
-    hero.dataset.jjSnowPaused = String(paused);
-    control.textContent = paused ? 'Activar nieve' : 'Pausar nieve';
-  });
-  (doc.querySelector('header .nav') || hero).append(control);
   createLights(doc, doc.querySelector('#servicios'));
   createLights(doc, doc.querySelector('#contacto .contact-box'));
-  // Let the browser stop the animation when the hero isn't visible.
-  if ('IntersectionObserver' in doc.defaultView) {
-    snowObserver = new doc.defaultView.IntersectionObserver(entries => {
-      hero.dataset.jjSnowOffscreen = String(!entries[0].isIntersecting);
-    });
-    snowObserver.observe(hero);
-  }
+
 }
 
 export function applySeason(hero, date = new Date(), override = MANUAL_THEME) {
@@ -79,11 +61,7 @@ export function applySeason(hero, date = new Date(), override = MANUAL_THEME) {
   if (hero.dataset.jjSeason === season) return;
   hero.dataset.jjSeason = season;
   delete hero.dataset.jjSeasonPhoto;
-  delete hero.dataset.jjSnowPaused;
-  delete hero.dataset.jjSnowOffscreen;
-  snowObserver?.disconnect();
-  snowObserver = undefined;
-  doc.querySelectorAll('.jj-snow-toggle, .jj-christmas-lights').forEach(el => el.remove());
+  doc.querySelectorAll('.jj-christmas-lights').forEach(el => el.remove());
   if (PHOTOS[season]) {
     // Keep the original photo if a seasonal asset is unavailable.
     const picture = new doc.defaultView.Image();

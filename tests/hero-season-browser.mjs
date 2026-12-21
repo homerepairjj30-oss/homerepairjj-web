@@ -41,11 +41,9 @@ try {
     await page.waitForTimeout(600);
     const after = await layer.locator('i').first().evaluate(el=>getComputedStyle(el).transform);
     assert.notEqual(before,after,'Los copos deben desplazarse de forma continua');
-    const snowButton = page.getByRole('button',{name:'Pausar nieve'});
-    await snowButton.click();
-    assert.equal(await layer.evaluate(el=>getComputedStyle(el).display),'none');
-    await page.getByRole('button',{name:'Activar nieve'}).click();
-    assert.notEqual(await layer.evaluate(el=>getComputedStyle(el).display),'none');
+    assert.equal(await page.locator('.jj-snow-toggle').count(),0);
+    assert.equal(await layer.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+    assert.equal(await layer.locator('i').first().evaluate(el=>getComputedStyle(el).animationPlayState),'running');
     assert.equal(await page.locator('.jj-christmas-lights').count(),2);
     const ctas=page.locator('.hero-actions a');
     assert.equal(await ctas.count(),2);
@@ -59,7 +57,6 @@ try {
     }
     await page.emulateMedia({reducedMotion:'reduce'});
     assert.equal(await page.locator('.jj-season-particles').evaluate(el=>getComputedStyle(el).display),'none');
-    assert.equal(await page.locator('.jj-snow-toggle').isVisible(),false);
     for(const [theme,[date,asset]] of Object.entries(expected)) {
       await page.evaluate(async date=>{const {applySeason}=await import('/hero-season.mjs');applySeason(document.querySelector('.hero'),new Date(date));},date);
       await page.locator('.hero[data-jj-season="'+theme+'"][data-jj-season-photo="ready"]').waitFor();

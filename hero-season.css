@@ -84,15 +84,6 @@
   87% { opacity:.85; }
   100% { opacity:0; transform:translate3d(var(--drift),calc(100% + 24px),0); }
 }
-.hero[data-jj-snow-paused="true"] .jj-season-particles { display:none; }
-.hero[data-jj-snow-offscreen="true"] .jj-season-particles i { animation-play-state:paused; }
-.jj-snow-toggle {
-  border:1px solid rgba(255,255,255,.70); border-radius:999px;
-  min-height:44px; padding:0 13px; background:rgba(38,45,33,.78);
-  color:#fff; font-family:inherit; line-height:1.1;
-  font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap;
-}
-.jj-snow-toggle:focus-visible { outline:3px solid #e6d4b5; outline-offset:3px; }
 html[data-jj-theme="christmas"] #servicios,
 html[data-jj-theme="christmas"] #contacto .contact-box { position:relative; }
 .jj-christmas-lights {
@@ -123,9 +114,5 @@ html[data-jj-theme="christmas"] #contacto .contact-box { position:relative; }
 @media (max-width:600px) {
   .hero[data-jj-season="christmas"] .jj-season-particles i:nth-child(n+15) { display:block; }
   .hero[data-jj-season="christmas"] .jj-season-particles i:nth-child(n+28) { display:none; }
-  .jj-snow-toggle { padding:0 9px; font-size:11px; }
   .jj-christmas-lights { top:10px; width:min(245px,73%); }
-}
-@media (prefers-reduced-motion:reduce) {
-  .jj-snow-toggle { display:none; }
 }
