@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {checkTurnstile} from '../jj-diagnostico-turnstile.mjs';
+import {checkTurnstile,createTemporaryKey} from '../jj-diagnostico-turnstile.mjs';
 const now=1700000000000,key=(now+120000)+'.'+'a'.repeat(64);
 function widget(){let options;return {render(_c,o){options=o;assert.equal(o.action,'jj_request');return 1},execute(){queueMicrotask(()=>options.callback('mock-token'))},remove(){}};}
 test('requires a current temporary key before challenge',async()=>{
@@ -19,4 +19,8 @@ test('posts challenge to fixed receiver, avoids storage, requires explicit confi
  for(const response of [Response.json({verified:false}),Response.json({verified:true},{status:403}),Response.json({})]){
   const r=await checkTurnstile({key,container:{},api:widget(),now:()=>now,fetcher:async()=>response});assert.equal(r.ok,false);
  }
+});
+
+test('temporary key uses 32 random bytes, exact five-minute validity and no external source',()=>{
+ assert.equal(createTemporaryKey(()=>now,{getRandomValues:b=>{b.fill(0xa5);return b}}),(now+300000)+'.'+'a5'.repeat(32));
 });
