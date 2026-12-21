@@ -2,13 +2,13 @@
 
 Usa la fecha de Europe/Madrid. Se elige una de cinco fotos decorativas, generadas a partir de la foto corporativa original. El original sigue disponible e intacto en hero-original.css. Las fechas son fijas, orientativas, y se repiten cada año.
 
-- Navidad: 1 diciembre – 6 enero inclusive (árbol, regalos, cascanueces trabajador, gorro y nieve suave).
+- Navidad: 1 diciembre – 6 enero inclusive (árbol, regalos, cascanueces trabajador, gorro, montañas nevadas y nieve animada).
 - Invierno: 7 enero – 19 marzo (bufanda, ramas de pino y ambiente fresco).
 - Primavera: 20 marzo – 20 junio (flores y pétalos).
 - Verano: 21 junio – 22 septiembre (luz mediterránea y sombrero de verano).
 - Otoño: 23 septiembre – 30 noviembre (tonos otoñales y hojas).
 
-La portada mantiene los mismos textos, botones, enlaces, estructura y contenido. Las animaciones decorativas duran menos de 5 segundos al entrar y se desactivan automáticamente si la persona prefiere reducir el movimiento. No usan cookies, datos de clientes ni llamadas de red a terceros. Se solicita únicamente la foto de la temporada actual; en caso de error o JavaScript deshabilitado se conserva el original. La hora se comprueba al entrar y al volver a una pestaña abierta.
+La portada mantiene los mismos textos, botones, enlaces, estructura y contenido. Durante Navidad los copos caen de manera continua dentro de la portada, sin controles públicos ni interacción con las decoraciones. El gorro de JJ y las dos guirnaldas discretas se activan exclusivamente en Navidad, y las luces son estáticas. Las demás animaciones duran menos de 5 segundos. Todas las animaciones se desactivan automáticamente si la persona prefiere reducir el movimiento. No usan cookies, datos de clientes ni llamadas de red a terceros. Se solicita únicamente la foto de la temporada actual (y el gorrito en Navidad); si falla la nueva foto navideña se conserva la primera portada de Navidad, y si también falla esa imagen se vuelve a la original. Con JavaScript deshabilitado se conserva el original. La hora se comprueba al entrar y al volver a una pestaña abierta.
 
 ## Cambiar manualmente
 
