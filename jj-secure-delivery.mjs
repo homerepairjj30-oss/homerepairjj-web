@@ -12,7 +12,9 @@ export function prepareSecureRequest(input){
  if(!name||(!phone&&!email))throw Error('contact_required');
  if(phone&&(!/^[+0-9 ().-]+$/.test(phone)||phone.replace(/\D/g,'').length<7||phone.replace(/\D/g,'').length>15))throw Error('invalid_phone');
  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('invalid_email');
- const town=clean(input.town,100),notes=clean(input.notes,1800);
+ // El área de texto admite saltos de línea, el receptor usa texto en una sola línea.
+ const town=clean(input.town,100);
+ const notes=clean(typeof input.notes==='string'?input.notes.replace(/\r\n?|\n/g,' '):input.notes,1800);
  if(!town||!notes)throw Error('missing_job_details');
  if(!Array.isArray(input.jobs)||!input.jobs.length||input.jobs.length>29)throw Error('invalid_jobs');
  const jobs=input.jobs.map(item=>{

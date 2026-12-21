@@ -67,3 +67,9 @@ test('solo afirma entrega ante confirmación inequívoca del servidor y referenc
 test('la verificación antispam requiere proveedor real y no admite ausencia',async()=>{
  await assert.rejects(()=>getTurnstileToken({siteKey:'key',container:{},api:{}}),/verification_unavailable/);
 });
+
+test('acepta descripciones en varias líneas sin enviar caracteres de control',()=>{
+ const notes='Revisar grifo\r\nCambiar llave\nMedir lavabo';
+ assert.equal(prepareSecureRequest({...input(),notes}).notes,'Revisar grifo Cambiar llave Medir lavabo');
+ for(const bad of ['\n\r','a\u0000b',5,'x'.repeat(1801)])assert.throws(()=>prepareSecureRequest({...input(),notes:bad}));
+});
