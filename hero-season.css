@@ -84,35 +84,7 @@
   87% { opacity:.85; }
   100% { opacity:0; transform:translate3d(var(--drift),calc(100% + 24px),0); }
 }
-html[data-jj-theme="christmas"] #servicios,
-html[data-jj-theme="christmas"] #contacto .contact-box { position:relative; }
-.jj-christmas-lights {
-  position:absolute; top:15px; left:50%; transform:translateX(-50%);
-  display:flex; justify-content:space-between; align-items:flex-start;
-  width:min(320px,74%); height:16px; pointer-events:none; z-index:1;
-}
-.jj-christmas-lights::before {
-  content:""; position:absolute; inset:0 0 8px;
-  border-bottom:1px solid #647050; border-radius:0 0 50% 50%;
-}
-.jj-christmas-lights i {
-  position:relative; display:block; margin-top:var(--sag); width:7px; height:11px;
-  border-radius:3px 3px 7px 7px; background:#fff1b1;
-  box-shadow:0 0 7px 2px #e6bc67b8, inset 0 0 0 1px #e1b870;
-}
-.jj-christmas-lights i::before {
-  content:""; display:block; width:5px; height:3px; position:absolute;
-  top:-2px; left:1px; border-radius:1px; background:#535e43;
-}
-.jj-christmas-lights i:nth-child(4n+2) {
-  background:#d75a47; box-shadow:0 0 6px 1px #c46b5570, inset 0 0 0 1px #bc6355;
-}
-.jj-christmas-lights i:nth-child(4n+4) {
-  background:#f6cb70; box-shadow:0 0 7px 1px #e8ab57a0;
-}
-#contacto .jj-christmas-lights { top:5px; width:min(210px,70%); }
 @media (max-width:600px) {
   .hero[data-jj-season="christmas"] .jj-season-particles i:nth-child(n+15) { display:block; }
   .hero[data-jj-season="christmas"] .jj-season-particles i:nth-child(n+28) { display:none; }
-  .jj-christmas-lights { top:10px; width:min(245px,73%); }
 }

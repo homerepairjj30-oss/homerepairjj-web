@@ -25,11 +25,23 @@ try {
     const widget=page.locator('#jj-widget');
     await widget.locator('#jj-panel').waitFor({state:'visible',timeout:8000});
     assert.equal(await widget.getAttribute('data-jj-holiday'),'christmas');
-    assert.equal(await widget.locator('.head .jj-icon').evaluate(el=>getComputedStyle(el,'::after').display),'block');
-    assert.match(await widget.locator('.head .jj-icon').evaluate(el=>getComputedStyle(el,'::after').backgroundImage),/jj-gorro-navidad\.webp/);
-    if(name==='desktop') await page.screenshot({path:'seasonal-preview/navidad-widget-abierto.png'});
+    const hat=widget.locator('.jj-corner-hat');
+    const panel=widget.locator('#jj-panel');
+    assert(await hat.isVisible(),'Gorrito visible solamente con JJ abierto');
+    const corner=await hat.evaluate(el=>{const h=el.getBoundingClientRect(),p=el.previousElementSibling.getBoundingClientRect();return {top:h.top-p.top,right:h.right-p.right,pointer:getComputedStyle(el).pointerEvents};});
+    assert(corner.top < -8 && corner.top > -36);
+    assert(Math.abs(corner.right)<12);
+    assert.equal(corner.pointer,'none');
+    assert.equal(await widget.locator('.head .jj-icon').evaluate(el=>getComputedStyle(el,'::after').content),'none');
+    await page.screenshot({path:'seasonal-preview/navidad-widget-abierto-'+name+'.png'});
     await widget.getByRole('button',{name:'Minimizar asistente'}).click();
-    assert.equal(await widget.locator('.launch .jj-icon').evaluate(el=>getComputedStyle(el,'::after').display),'block');
+    assert.equal(await hat.isVisible(),false);
+    assert.equal(await panel.isVisible(),false);
+    assert.equal(await widget.locator('.launch .jj-icon').evaluate(el=>getComputedStyle(el,'::after').content),'none');
+    await widget.getByRole('button',{name:'Abrir asistente JJ'}).click();
+    assert(await hat.isVisible());
+    await widget.getByRole('button',{name:'Minimizar asistente'}).click();
+    assert.equal(await hat.isVisible(),false);
     const hero=page.locator('.hero');
     const v=await hero.evaluate(el=>({bg:getComputedStyle(el).backgroundImage,width:el.offsetWidth,scroll:document.documentElement.scrollWidth,particles:el.querySelectorAll('.jj-season-particles i').length}));
     assert.match(v.bg,/hero-navidad-nevada\.webp/);
@@ -44,7 +56,7 @@ try {
     assert.equal(await page.locator('.jj-snow-toggle').count(),0);
     assert.equal(await layer.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
     assert.equal(await layer.locator('i').first().evaluate(el=>getComputedStyle(el).animationPlayState),'running');
-    assert.equal(await page.locator('.jj-christmas-lights').count(),2);
+    assert.equal(await page.locator('.jj-christmas-lights').count(),0);
     const ctas=page.locator('.hero-actions a');
     assert.equal(await ctas.count(),2);
     assert.equal(await ctas.first().getAttribute('href'),'asistente.html');
@@ -52,8 +64,8 @@ try {
     for(const a of await ctas.all()) {assert(await a.isVisible());await a.click({trial:true});}
     await page.screenshot({path:'seasonal-preview/navidad-'+name+'.png'});
     if(name==='desktop') {
-      await page.locator('#servicios .jj-christmas-lights').scrollIntoViewIfNeeded();
-      await page.screenshot({path:'seasonal-preview/navidad-guirnaldas.png'});
+      await page.locator('#contacto').scrollIntoViewIfNeeded();
+      await page.screenshot({path:'seasonal-preview/navidad-contacto.png'});
     }
     await page.emulateMedia({reducedMotion:'reduce'});
     assert.equal(await page.locator('.jj-season-particles').evaluate(el=>getComputedStyle(el).display),'none');
@@ -62,8 +74,11 @@ try {
       await page.locator('.hero[data-jj-season="'+theme+'"][data-jj-season-photo="ready"]').waitFor();
       assert.ok((await hero.evaluate(el=>getComputedStyle(el).backgroundImage)).includes(asset));
       assert.equal(await widget.getAttribute('data-jj-holiday'),theme==='christmas'?'christmas':null);
-      assert.equal(await page.locator('.jj-christmas-lights').count(),theme==='christmas'?2:0);
-      assert.equal(await widget.locator('.launch .jj-icon').evaluate(el=>getComputedStyle(el,'::after').display),theme==='christmas'?'block':'none');
+      assert.equal(await page.locator('.jj-christmas-lights').count(),0);
+      assert.equal(await hat.isVisible(),false);
+      await widget.getByRole('button',{name:'Abrir asistente JJ'}).click();
+      assert.equal(await hat.isVisible(),theme==='christmas');
+      await widget.getByRole('button',{name:'Minimizar asistente'}).click();
       if(name==='desktop'&&theme!=='christmas') { await page.evaluate(()=>window.scrollTo(0,0)); await page.screenshot({path:'seasonal-preview/'+theme+'.png'}); }
     }
     await page.evaluate(async()=>{const {applySeason}=await import('/hero-season.mjs');applySeason(document.querySelector('.hero'),new Date(),'original');});

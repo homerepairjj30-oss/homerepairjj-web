@@ -27,27 +27,6 @@ export function getSeason(date = new Date(), override = MANUAL_THEME) {
   return 'autumn';
 }
 
-// Decorative elements never receive pointer events.
-function createLights(doc, container) {
-  if (!container) return;
-  const lights = doc.createElement('div');
-  lights.className = 'jj-christmas-lights';
-  lights.setAttribute('aria-hidden', 'true');
-  for(let n=0;n<11;n++){
-    const bulb=doc.createElement('i');
-    bulb.style.setProperty('--sag', Math.round(7*Math.sin(Math.PI*n/10))+'px');
-    lights.append(bulb);
-  }
-  container.prepend(lights);
-}
-
-function addChristmasDetails(hero) {
-  const doc = hero.ownerDocument;
-  createLights(doc, doc.querySelector('#servicios'));
-  createLights(doc, doc.querySelector('#contacto .contact-box'));
-
-}
-
 export function applySeason(hero, date = new Date(), override = MANUAL_THEME) {
   if (!hero) return;
   const season = getSeason(date, override);
@@ -61,7 +40,6 @@ export function applySeason(hero, date = new Date(), override = MANUAL_THEME) {
   if (hero.dataset.jjSeason === season) return;
   hero.dataset.jjSeason = season;
   delete hero.dataset.jjSeasonPhoto;
-  doc.querySelectorAll('.jj-christmas-lights').forEach(el => el.remove());
   if (PHOTOS[season]) {
     // Keep the original photo if a seasonal asset is unavailable.
     const picture = new doc.defaultView.Image();
@@ -102,7 +80,6 @@ export function applySeason(hero, date = new Date(), override = MANUAL_THEME) {
     layer.append(particle);
   }
   hero.prepend(layer);
-  if (christmas) addChristmasDetails(hero);
 }
 
 if (typeof document !== 'undefined') {
