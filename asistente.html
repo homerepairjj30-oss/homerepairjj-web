@@ -117,7 +117,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 import {personalRequestLinks} from './jj-personal-request.mjs';
 import {trackWebActivity} from './jj-web-analytics-ui.mjs';
 import {secureDeliveryConfig} from './jj-secure-delivery-config.mjs';
-import {isSecureDeliveryConfigured,prepareSecureRequest,sendSecureRequest,getTurnstileToken,loadTurnstile} from './jj-secure-delivery.mjs';
+import {isSecureDeliveryConfigured,prepareSecureRequest,sendSecureRequest,getTurnstileToken} from './jj-secure-delivery.mjs';
 import {estimate} from './jj-estimate.mjs';
 import {approvedSimpleJobs,approvedSimpleQuote,simulateApprovedVAT} from './jj-approved-simple-prices.mjs';
 // Seguridad comercial: sin autorización expresa NO hay tarifas expuestas públicamente.
@@ -473,6 +473,7 @@ $('contactForm').addEventListener('submit',async e=>{
   $('sendSecure').disabled=true;
   $('contactError').textContent='Verificando y enviando la solicitud...';
   try{
+   const {loadTurnstile}=await import('./jj-secure-delivery.mjs?v=20261221b');
    const api=await loadTurnstile();
    const token=await getTurnstileToken({api,siteKey:secureDeliveryConfig.turnstileSiteKey,container:$('jjTurnstile')});
    const delivered=await sendSecureRequest({config:secureDeliveryConfig,payload,token});
