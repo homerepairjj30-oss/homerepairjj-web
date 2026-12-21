@@ -1,0 +1,57 @@
+/* Only the homepage hero is affected. Existing typography, content and CTA stay intact. */
+.hero[data-jj-season] { isolation: isolate; }
+.hero[data-jj-season="christmas"][data-jj-season-photo="ready"] {
+  background-image: url("assets/hero-navidad.webp");
+  background-position: center;
+}
+/* Images remain untouched if the new resource cannot be loaded. */
+.hero[data-jj-season="winter"][data-jj-season-photo="ready"] { background-image:url("assets/hero-invierno.webp"); }
+.hero[data-jj-season="spring"][data-jj-season-photo="ready"] { background-image:url("assets/hero-primavera.webp"); }
+.hero[data-jj-season="summer"][data-jj-season-photo="ready"] { background-image:url("assets/hero-verano.webp"); }
+.hero[data-jj-season="autumn"][data-jj-season-photo="ready"] { background-image:url("assets/hero-otono.webp"); }
+/* Subtle season-specific lighting, keeping the original typography readable. */
+.hero[data-jj-season="winter"]:after { background: linear-gradient(110deg,rgba(17,30,39,.32),rgba(22,35,43,.12)); }
+.hero[data-jj-season="spring"]:after { background: linear-gradient(100deg,rgba(19,31,16,.33),rgba(232,214,177,.08)); }
+.hero[data-jj-season="summer"]:after { background: linear-gradient(90deg,rgba(29,25,15,.36),rgba(255,200,107,.11)); }
+.hero[data-jj-season="autumn"]:after { background: linear-gradient(95deg,rgba(36,24,16,.36),rgba(158,84,20,.14)); }
+.hero[data-jj-season="christmas"]:after {
+  background: linear-gradient(90deg,rgba(20,24,17,.42),rgba(20,24,17,.20) 70%,rgba(20,24,17,.14));
+}
+.jj-season-particles {
+  position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:1;
+  mask-image:linear-gradient(to bottom,#000 0%,#000 85%,transparent);
+}
+.jj-season-particles i {
+  position:absolute; left:var(--x); top:var(--y); width:var(--size); height:var(--size);
+  border-radius:50%; background:rgba(255,255,255,.92);
+  box-shadow:0 0 5px rgba(255,255,255,.28); opacity:0;
+  animation:jj-season-fall 4.8s linear var(--delay) 1 both;
+}
+.hero[data-jj-season="winter"] .jj-season-particles i { opacity:0; background:rgba(235,247,255,.75); }
+.hero[data-jj-season="spring"] .jj-season-particles i {
+  width:calc(var(--size) * 1.65); height:var(--size);
+  border-radius:80% 10% 70% 20%; background:#f7d8cb;
+  box-shadow:none;
+}
+.hero[data-jj-season="autumn"] .jj-season-particles i {
+  width:calc(var(--size) * 2.2); height:calc(var(--size) * 1.4);
+  border-radius:85% 4% 85% 4%; background:#da9d50; box-shadow:none;
+}
+.hero[data-jj-season="autumn"] .jj-season-particles i:nth-child(3n) { background:#b76630; }
+@keyframes jj-season-fall {
+  0% { opacity:0; transform:translate(0,-30px) rotate(var(--angle)); }
+  13% { opacity:.75; }
+  76% { opacity:.8; }
+  100% { opacity:0; transform:translate(var(--drift),115px) rotate(calc(var(--angle) + 60deg)); }
+}
+@media (max-width:900px) {
+  .hero[data-jj-season][data-jj-season-photo="ready"] { background-position:62% center; }
+  .hero[data-jj-season="christmas"][data-jj-season-photo="ready"] { background-position:73% center; }
+}
+@media (max-width:600px) {
+  .hero[data-jj-season]:not([data-jj-season="original"]):after { background:rgba(19,23,17,.52); }
+  .jj-season-particles i:nth-child(n+15) { display:none; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .jj-season-particles { display:none; }
+}
