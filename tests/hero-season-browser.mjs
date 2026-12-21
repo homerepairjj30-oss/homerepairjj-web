@@ -28,9 +28,10 @@ try {
     const hat=widget.locator('.jj-corner-hat');
     const panel=widget.locator('#jj-panel');
     assert(await hat.isVisible(),'Gorrito visible solamente con JJ abierto');
-    const corner=await hat.evaluate(el=>{const h=el.getBoundingClientRect(),p=el.previousElementSibling.getBoundingClientRect();return {top:h.top-p.top,right:h.right-p.right,pointer:getComputedStyle(el).pointerEvents};});
-    assert(corner.top < -8 && corner.top > -36);
-    assert(Math.abs(corner.right)<12);
+    const corner=await hat.evaluate(el=>{const h=el.getBoundingClientRect(),p=el.previousElementSibling.getBoundingClientRect();return {top:h.top-p.top,left:h.left-p.left,width:h.width,pointer:getComputedStyle(el).pointerEvents};});
+    assert(corner.top < -15 && corner.top > -48);
+    assert(corner.left < -2 && corner.left > -30);
+    assert(corner.width > 52 && corner.width < 75);
     assert.equal(corner.pointer,'none');
     assert.equal(await widget.locator('.head .jj-icon').evaluate(el=>getComputedStyle(el,'::after').content),'none');
     await page.screenshot({path:'seasonal-preview/navidad-widget-abierto-'+name+'.png'});
