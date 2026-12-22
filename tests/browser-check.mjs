@@ -52,6 +52,21 @@ try{
   await page.locator('#contactForm button[value=wa]').click();
   assert.equal(await page.evaluate(()=>window.__opened.length),0);
   await page.locator('#contactConsent').check();
+  // Un consentimiento de contacto por sí solo no autoriza el registro.
+  assert.equal(await page.locator('#sendSecure').isVisible(),true);
+  assert.equal(await page.locator('#remoteConsent').isChecked(),false);
+  let retos=0,envios=0;
+  await page.route('https://challenges.cloudflare.com/**',r=>{retos++;return r.abort()});
+  await page.route('https://jj-receptor-pruebas.home-repair-jj30-cd4.workers.dev/**',r=>{envios++;return r.abort()});
+  await page.locator('#sendSecure').click();
+  assert.match(await page.locator('#contactError').innerText(),/Autoriza expresamente/);
+  assert.equal(retos,0);
+  await page.locator('#remoteConsent').check();
+  await page.locator('#sendSecure').click();
+  await page.getByText('No se ha podido verificar el envío.',{exact:false}).waitFor({timeout:6000});
+  assert.equal(retos,1);assert.equal(envios,0);
+  assert.equal(await page.locator('#sendSecure').isEnabled(),true);
+  await page.locator('#remoteConsent').uncheck();
   await page.locator('#contactForm button[value=wa]').click();
   const urls=await page.evaluate(()=>window.__opened);
   assert.equal(urls.length,1);

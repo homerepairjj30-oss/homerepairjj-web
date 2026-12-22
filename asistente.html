@@ -23,6 +23,7 @@ input[type=checkbox]{width:auto;flex:none;accent-color:var(--olive);margin-top:5
 #tasks{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:4px 14px}
 .notice{background:var(--sand);border-radius:12px;padding:12px 15px;margin:18px 0}
 #out{white-space:pre-wrap;background:#f7f7f3;border:1px solid var(--line);padding:14px;border-radius:12px;overflow-wrap:anywhere}
+#contactError{overflow-wrap:anywhere}
 #result[hidden],#form[hidden]{display:none}
 #result .action{display:inline-block}#edit{background:#e5e8dc;color:#263728}
 footer{border-top:1px solid var(--line);margin-top:24px;padding-top:14px;font-size:13px;color:#586257}
@@ -104,7 +105,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <button type="button" id="edit">Modificar solicitud</button>
 <p class="muted">Al pulsar correo o WhatsApp se abrirá esa aplicación con el mensaje preparado; <strong>tú tendrás que confirmar el envío</strong>. No se envía automáticamente.</p>
 </section>
-<footer><span id="servicePrivacyNotice">Servicio de orientación sin conexión a la aplicación privada. No almacena solicitudes en servidores ni recoge fotos.</span> Los cálculos solo mostrarán importes cuando existan tarifas públicas expresamente aprobadas. <a href="./aviso-legal.html">Aviso legal</a> · <a href="./privacidad.html">Privacidad</a></footer>
+<footer><span id="servicePrivacyNotice">El cálculo orientativo se realiza en tu navegador. Solo se registra una solicitud si eliges el envío directo y lo autorizas. No se recogen fotos.</span> Los cálculos solo mostrarán importes cuando existan tarifas públicas expresamente aprobadas. <a href="./aviso-legal.html">Aviso legal</a> · <a href="./privacidad.html">Privacidad</a></footer>
 </main>
 <nav aria-label="Información legal y contacto" style="max-width:760px;margin:18px auto 32px;padding:18px;background:#495c40;color:white;border-radius:14px;display:flex;flex-wrap:wrap;gap:12px 20px;font-size:14px">
 <a style="color:white" href="aviso-legal.html">Aviso legal</a>
@@ -116,7 +117,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <script type="module">
 import {personalRequestLinks} from './jj-personal-request.mjs';
 import {trackWebActivity} from './jj-web-analytics-ui.mjs';
-import {secureDeliveryConfig} from './jj-secure-delivery-config.mjs';
+import {secureDeliveryConfig} from './jj-secure-delivery-config.mjs?v=20261222';
 import {isSecureDeliveryConfigured,prepareSecureRequest,sendSecureRequest,getTurnstileToken} from './jj-secure-delivery.mjs';
 import {estimate} from './jj-estimate.mjs';
 import {approvedSimpleJobs,approvedSimpleQuote,simulateApprovedVAT} from './jj-approved-simple-prices.mjs';
@@ -416,7 +417,8 @@ $('form').addEventListener('submit',e=>{
  void trackWebActivity('quote_preview');
  $('result').scrollIntoView({behavior:'smooth',block:'start'});
 });
-const secureDeliveryEnabled=isSecureDeliveryConfigured(secureDeliveryConfig);
+const secureDeliveryEnabled=isSecureDeliveryConfigured(secureDeliveryConfig) &&
+ secureDeliveryConfig.endpoint==='https://jj-receptor-pruebas.home-repair-jj30-cd4.workers.dev/v1/requests';
 if(secureDeliveryEnabled){
  $('secureDelivery').hidden=false;
  $('sharingNotice').textContent='Puedes calcular una estimación en esta página sin enviar tus respuestas. Después puedes elegir entre WhatsApp, correo o envío directo a Home Repair JJ.';
@@ -496,6 +498,7 @@ $('contactForm').addEventListener('submit',async e=>{
    if(delivered.ok){
     lastSecureConfirmed={id:payload.requestId};
     $('contactError').textContent='Solicitud registrada correctamente. Referencia: '+delivered.id;
+    $('contactError').scrollIntoView({block:'nearest'});
    }else if(delivered.error==='reference_conflict'){
     $('contactError').textContent='Ya hay otra solicitud con esta referencia. Contacta por correo o WhatsApp.';
    }else{

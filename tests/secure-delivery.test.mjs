@@ -13,9 +13,10 @@ const input=()=>({
  waste:'No solicitada',consent:true,remoteConsent:true
 });
 const config={enabled:true,endpoint:'https://jj-receptor.example.invalid/v1/requests',turnstileSiteKey:'PUBLIC_SITE_KEY'};
-test('configuración pública está desactivada; la web no expone envío hasta verificar backend',()=>{
- assert.equal(secureDeliveryConfig.enabled,false);
- assert.equal(isSecureDeliveryConfigured(secureDeliveryConfig),false);
+test('el envío directo tiene destino verificado y consentimiento independiente',()=>{
+ assert.equal(secureDeliveryConfig.enabled,true);
+ assert.equal(secureDeliveryConfig.endpoint,'https://jj-receptor-pruebas.home-repair-jj30-cd4.workers.dev/v1/requests');
+ assert.equal(isSecureDeliveryConfigured(secureDeliveryConfig),true);
  const html=readFileSync(new URL('../asistente.html',import.meta.url),'utf8');
  assert.match(html,/id="secureDelivery" hidden/);
  assert.match(html,/secureDeliveryEnabled=isSecureDeliveryConfigured/);
@@ -45,7 +46,7 @@ test('no permite endpoint inseguro ni credenciales o parámetros',()=>{
 });
 test('no realiza peticiones cuando el receptor no está configurado',async()=>{
  let calls=0;
- const result=await sendSecureRequest({config:secureDeliveryConfig,payload:prepareSecureRequest(input()),token:'token',fetcher:()=>{calls++;throw Error('unexpected');}});
+ const result=await sendSecureRequest({config:{...secureDeliveryConfig,enabled:false},payload:prepareSecureRequest(input()),token:'token',fetcher:()=>{calls++;throw Error('unexpected');}});
  assert.equal(result.ok,false);assert.equal(calls,0);
 });
 test('solo afirma entrega ante confirmación inequívoca del servidor y referencia igual',async()=>{
