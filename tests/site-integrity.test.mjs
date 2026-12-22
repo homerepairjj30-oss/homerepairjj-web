@@ -63,9 +63,9 @@ test('la web conserva todos los canales manuales de contacto',()=>{
  assert.match(contact,/confirma el envío/i);
 });
 
-test('las dos integraciones opcionales siguen apagadas hasta validación real',()=>{
- assert.equal(secureDeliveryConfig.enabled,false);
- assert.equal(secureDeliveryConfig.endpoint,'');
+test('el envío directo solo utiliza el receptor JJ y la analítica sigue desactivada',()=>{
+ assert.equal(secureDeliveryConfig.enabled,true);
+ assert.equal(secureDeliveryConfig.endpoint,'https://jj-receptor-pruebas.home-repair-jj30-cd4.workers.dev/v1/requests');
  assert.equal(webAnalyticsConfig.enabled,false);
  assert.equal(webAnalyticsConfig.endpoint,'');
 });
