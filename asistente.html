@@ -90,7 +90,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <label><input type="checkbox" id="contactConsent" required>Autorizo a Home Repair JJ a utilizar estos datos para responder a mi solicitud. <a href="privacidad.html" target="_blank" rel="noopener noreferrer">Privacidad</a>.</label>
 <p id="contactError" role="alert" aria-live="polite"></p>
 <div id="secureDelivery" hidden>
-<label><input type="checkbox" id="remoteConsent">Autorizo el envío y registro de mis datos y trabajos en la bandeja privada de Home Repair JJ para que puedan responder a mi solicitud. <a href="privacidad.html" target="_blank" rel="noopener noreferrer">Privacidad</a>.</label>
+<label><input type="checkbox" id="remoteConsent">Autorizo el envío y registro de mis datos y trabajos en la bandeja privada de Home Repair JJ para que puedan responder a mi solicitud. <a href="privacidad.html#envio-directo" target="_blank" rel="noopener noreferrer">Privacidad</a>.</label>
 <p class="muted">Si eliges el envío directo, Cloudflare Turnstile comprobará que la solicitud no es automática. Si la comprobación es correcta, Home Repair JJ guardará la solicitud en su bandeja privada de Firebase. También puedes usar el correo o WhatsApp.</p>
 <div id="jjTurnstile"></div>
 <button type="submit" value="remote" id="sendSecure">Enviar solicitud a Home Repair JJ</button>
@@ -424,6 +424,16 @@ if(secureDeliveryEnabled){
  $('servicePrivacyNotice').textContent='El cálculo orientativo se realiza en el navegador. Solo la solicitud personalizada que autorices y envíes se transmite al receptor privado. No se recogen fotos.';
 }
 let lastSecureAttempt=null,lastSecureConfirmed=null;
+// Un cambio mientras se resuelve Turnstile invalida el envío aún no realizado.
+let secureRevision=0;
+function reviewPendingSubmission(){secureRevision++;}
+document.addEventListener('input',reviewPendingSubmission,true);
+document.addEventListener('change',reviewPendingSubmission,true);
+$('edit').addEventListener('click',reviewPendingSubmission);
+function stillAuthorized(revision,id){
+ return revision===secureRevision && requestId===id && !$('result').hidden &&
+   $('ack').checked && $('remoteConsent').checked && $('contactConsent').checked;
+}
 $('contactForm').addEventListener('submit',async e=>{
  e.preventDefault();
  $('contactError').textContent='';
@@ -469,16 +479,22 @@ $('contactForm').addEventListener('submit',async e=>{
    $('contactError').textContent='Esta solicitud ya está registrada. Referencia: '+requestId;
    return;
   }
-  lastSecureAttempt={id:requestId,snapshot};
+  if($('sendSecure').disabled)return;
+  const revision=secureRevision;
   $('sendSecure').disabled=true;
   $('contactError').textContent='Verificando y enviando la solicitud...';
   try{
    const {loadTurnstile}=await import('./jj-secure-delivery.mjs?v=20261221b');
    const api=await loadTurnstile();
    const token=await getTurnstileToken({api,siteKey:secureDeliveryConfig.turnstileSiteKey,container:$('jjTurnstile')});
+   if(!stillAuthorized(revision,payload.requestId)){
+    $('contactError').textContent='El formulario ha cambiado. Revisa los datos y las autorizaciones antes de enviar.';
+    return;
+   }
+   lastSecureAttempt={id:payload.requestId,snapshot};
    const delivered=await sendSecureRequest({config:secureDeliveryConfig,payload,token});
    if(delivered.ok){
-    lastSecureConfirmed={id:requestId};
+    lastSecureConfirmed={id:payload.requestId};
     $('contactError').textContent='Solicitud registrada correctamente. Referencia: '+delivered.id;
    }else if(delivered.error==='reference_conflict'){
     $('contactError').textContent='Ya hay otra solicitud con esta referencia. Contacta por correo o WhatsApp.';
