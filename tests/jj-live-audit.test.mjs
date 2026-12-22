@@ -4,11 +4,11 @@ import {inspectPublicReadiness,siteOrigin,workerUrl} from '../checks/jj-web-live
 
 const pages=new Map([
  [siteOrigin+'/',{status:200,body:'<html><title>Home Repair JJ</title><a href="asistente.html">Pedir presupuesto con JJ</a><a data-jj-track-contact href="https://wa.me/34614064358">WhatsApp</a><script type="module" src="jj-web-analytics-ui.mjs"></script></html>'}],
- [siteOrigin+'/asistente.html',{status:200,body:'<form id="contactForm"></form><script>jj-secure-delivery-config.mjs</script>'}],
+ [siteOrigin+'/asistente.html',{status:200,body:'<form id="contactForm"><input id="remoteConsent"><button id="sendSecure"></button></form><script>jj-secure-delivery-config.mjs</script>'}],
  [siteOrigin+'/contacto.html',{status:200,body:'Preparar una valoración con JJ <a href="tel:+34614064358">Llamar</a><a href="https://wa.me/34614064358" data-jj-track-contact>Escribir por WhatsApp</a>'}],
- [siteOrigin+'/jj-secure-delivery-config.mjs',{status:200,body:"enabled:false, endpoint:''"}],
+ [siteOrigin+'/jj-secure-delivery-config.mjs',{status:200,body:"enabled:true, endpoint:'"+workerUrl+"'"}],
  [siteOrigin+'/jj-web-analytics-config.mjs',{status:200,body:"enabled:false, endpoint:''"}],
- [workerUrl,{status:503,body:JSON.stringify({receptorActivo:false})}]
+ [workerUrl,{status:200,body:JSON.stringify({receptorActivo:true})}]
 ]);
 const mock=overrides=>{
  const calls=[];
@@ -19,7 +19,7 @@ const mock=overrides=>{
   return new Response(item.body,{status:item.status});
  }};
 };
-test('diagnóstico público es de solo lectura y valida estado cerrado',async()=>{
+test('diagnóstico público es de solo lectura y valida el destino y el receptor activo',async()=>{
  const {calls,fetcher}=mock();
  const report=await inspectPublicReadiness({fetcher});
  assert.equal(report.ok,true);
@@ -49,20 +49,20 @@ test('si desaparecen los accesos directos, el diagnóstico de web publicada fall
  assert.equal(report.ok,false);
  assert.equal(report.checks.find(x=>x.name==='contacto_directo_telefono_y_whatsapp').ok,false);
 });
-test('si el receptor se activa no afirma que siga seguro/cerrado',async()=>{
+test('un acuse genérico no confirma disponibilidad',async()=>{
  const overrides=new Map([[workerUrl,{status:200,body:'{"received":true}'}]]);
  const report=await inspectPublicReadiness({fetcher:mock(overrides).fetcher});
  assert.equal(report.ok,false);
- assert.equal(report.checks.find(x=>x.name==='receptor_de_pruebas_cerrado').ok,false);
+ assert.equal(report.checks.find(x=>x.name==='receptor_clientes_disponible').ok,false);
 });
-test('si la analítica o solicitudes cambian a enabled true, detectarlo',async()=>{
+test('rechaza un destino ajeno y la activación de la analítica',async()=>{
  const overrides=new Map([
   [siteOrigin+'/jj-secure-delivery-config.mjs',{status:200,body:"enabled:true, endpoint:'https://test.invalid'"}],
   [siteOrigin+'/jj-web-analytics-config.mjs',{status:200,body:"enabled:true, endpoint:'https://test.invalid'"}]
  ]);
  const report=await inspectPublicReadiness({fetcher:mock(overrides).fetcher});
  assert.equal(report.ok,false);
- assert.equal(report.checks.find(x=>x.name==='envio_automatico_publico_apagado').ok,false);
+ assert.equal(report.checks.find(x=>x.name==='envio_directo_con_destino_jj').ok,false);
  assert.equal(report.checks.find(x=>x.name==='estadisticas_publicas_apagadas').ok,false);
 });
 test('corte de red no se convierte en confirmación',async()=>{
@@ -70,4 +70,12 @@ test('corte de red no se convierte en confirmación',async()=>{
  const report=await inspectPublicReadiness({fetcher});
  assert.equal(report.ok,false);
  assert.equal(report.checks.filter(x=>x.ok).length,0);
+});
+
+test('el mantenimiento del receptor o el botón desactivado se detectan como interrupciones',async()=>{
+ for(const item of [[workerUrl,{status:503,body:'{"receptorActivo":false}'}],
+  [siteOrigin+'/jj-secure-delivery-config.mjs',{status:200,body:"enabled:false, endpoint:''"}]]){
+  const report=await inspectPublicReadiness({fetcher:mock(new Map([item])).fetcher});
+  assert.equal(report.ok,false);
+ }
 });
