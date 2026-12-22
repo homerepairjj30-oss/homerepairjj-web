@@ -92,3 +92,23 @@ test('un fallo de carga de Turnstile permite reintentar sin perder el formulario
  assert.equal(await loadTurnstile({page,host}),host.turnstile);
  assert.equal(scripts.length,3);
 });
+
+test('si cambia el formulario durante Turnstile se exige una revisión antes del envío',()=>{
+ const html=readFileSync(new URL('../asistente.html',import.meta.url),'utf8');
+ const block=html.slice(html.indexOf('let secureRevision='),html.indexOf("$('contactForm').addEventListener('submit'"));
+ const fields={ack:{checked:true},contactConsent:{checked:true},remoteConsent:{checked:true},result:{hidden:false},edit:{addEventListener(){}}};
+ const ctx={document:{addEventListener(){}},$:name=>fields[name],requestId:'A'};
+ new Script(block).runInNewContext(ctx);
+ assert.equal(ctx.stillAuthorized(0,'A'),true);
+ for(const key of ['ack','contactConsent','remoteConsent']){
+  fields[key].checked=false;assert.equal(ctx.stillAuthorized(0,'A'),false);fields[key].checked=true;
+ }
+ fields.result.hidden=true;assert.equal(ctx.stillAuthorized(0,'A'),false);fields.result.hidden=false;
+ assert.equal(ctx.stillAuthorized(0,'B'),false);
+ ctx.reviewPendingSubmission();assert.equal(ctx.stillAuthorized(0,'A'),false);
+ const guard=html.indexOf('if(!stillAuthorized(');
+ assert.ok(guard>html.indexOf('const token=await getTurnstileToken(')&&guard<html.indexOf('const delivered=await sendSecureRequest('));
+ assert.match(html,/privacidad.html#envio-directo/);
+ const privacy=readFileSync(new URL('../privacidad.html',import.meta.url),'utf8');
+ for(const item of ['id="envio-directo"','Turnstile','Firebase Cloud Messaging','WhatsApp'])assert.ok(privacy.includes(item));
+});
