@@ -113,3 +113,49 @@ test('si cambia el formulario durante Turnstile se exige una revisión antes del
  const privacy=readFileSync(new URL('../privacidad.html',import.meta.url),'utf8');
  for(const item of ['id="envio-directo"','Turnstile','Firebase Cloud Messaging','WhatsApp'])assert.ok(privacy.includes(item));
 });
+
+function widgetPrueba(extra={}){
+ const estados=[],retirados=[];
+ let eventos;
+ const api={
+  render(_,options){eventos=options;return 'widget-jj';},
+  execute(id){assert.equal(id,'widget-jj');},
+  remove(id){retirados.push(id);}
+ };
+ const promesa=getTurnstileToken({siteKey:'key',container:{clientWidth:320},api,onState:s=>estados.push(s),...extra});
+ return {estados,retirados,eventos,promesa};
+}
+test('Turnstile se presenta en español y no se desmonta en el primer fallo transitorio de carga',async()=>{
+ const {eventos,estados,retirados,promesa}=widgetPrueba();
+ assert.equal(eventos.language,'es');
+ assert.equal(eventos.size,'flexible');
+ assert.equal(eventos['error-callback']('200500'),false);
+ assert.deepEqual(retirados,[]);
+ eventos['before-interactive-callback']();
+ eventos['after-interactive-callback']();
+ eventos.callback('token-prueba');
+ eventos['before-interactive-callback']();
+ assert.equal(await promesa,'token-prueba');
+ assert.deepEqual(estados,['loading','interactive','checking']);
+ assert.deepEqual(retirados,['widget-jj']);
+});
+test('un fallo repetido, rechazo o caducidad nunca autoriza envío y solo expone un código numérico',async()=>{
+ for(const [code,expected] of [['200500','200500'],['300001','300001'],['contenido privado',''],['110620','']]){
+  const {eventos,retirados,promesa}=widgetPrueba({container:{clientWidth:255}});
+  assert.equal(eventos.size,'compact');
+  if(code==='200500')eventos['error-callback'](code);
+  assert.equal(eventos['error-callback'](code),true);
+  eventos.callback('tardío');
+  await assert.rejects(promesa,e=>e.code===expected&&e.message===(code==='110620'?'verification_timeout':'verification_failed'));
+  assert.deepEqual(retirados,['widget-jj']);
+ }
+});
+test('al cancelar o agotarse el tiempo se descarta la respuesta tardía',async()=>{
+ const control=new AbortController();
+ const w=widgetPrueba({signal:control.signal});
+ control.abort();
+ w.eventos.callback('tardío');
+ await assert.rejects(w.promesa,/verification_cancelled/);
+ assert.equal(w.retirados.length,1);
+ await assert.rejects(widgetPrueba({timeoutMs:5}).promesa,/verification_timeout/);
+});

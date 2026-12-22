@@ -66,6 +66,41 @@ try{
   await page.getByText('No se ha podido verificar el envío.',{exact:false}).waitFor({timeout:6000});
   assert.equal(retos,1);assert.equal(envios,0);
   assert.equal(await page.locator('#sendSecure').isEnabled(),true);
+  // Simulación aislada sobre localhost. Las rutas externas siguen interceptadas.
+  await page.evaluate(()=>{
+   window.turnstile={
+    render(_,opts){window.retoLocal=opts;return 'local';},
+    execute(){window.retoLocal['before-interactive-callback']();},
+    remove(){}
+   };
+  });
+  const enviar=page.locator('#sendSecure'),estado=page.locator('#contactError');
+  await enviar.click();
+  await page.getByText('Esperando verificación…').waitFor({timeout:3000});
+  assert.equal(await enviar.isDisabled(),true);
+  await page.locator('#cancelCheck').click();
+  await page.evaluate(()=>window.retoLocal.callback('tardío'));
+  assert.match(await estado.innerText(),/cancelada/);
+  await enviar.click();
+  await page.evaluate(()=>window.retoLocal['error-callback']('300001'));
+  assert.match(await estado.innerText(),/300001.*no se ha enviado/);
+  assert.equal(await page.locator('#customerName').inputValue(),'Prueba ficticia');
+  await enviar.click();
+  await page.locator('#remoteConsent').uncheck();
+  await page.evaluate(()=>window.retoLocal.callback('tardío'));
+  assert.match(await estado.innerText(),/formulario ha cambiado/);
+  assert.equal(envios,0);
+  await page.locator('#remoteConsent').check();
+  await page.route('https://jj-receptor-pruebas.home-repair-jj30-cd4.workers.dev/**',r=>{
+   envios++;
+   return r.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'http://127.0.0.1:8765'},json:{received:true,id:r.request().postDataJSON().requestId}});
+  });
+  await enviar.click();
+  await page.evaluate(()=>{window.retoLocal.callback('local');window.retoLocal.callback('duplicado');});
+  await page.getByText('Solicitud enviada',{exact:true}).waitFor({timeout:5000});
+  assert.match(await estado.innerText(),/registrada correctamente/);
+  assert.equal(envios,1);
+  assert.equal(await enviar.isDisabled(),true);
   await page.locator('#remoteConsent').uncheck();
   await page.locator('#contactForm button[value=wa]').click();
   const urls=await page.evaluate(()=>window.__opened);
