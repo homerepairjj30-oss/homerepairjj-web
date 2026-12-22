@@ -24,6 +24,10 @@ input[type=checkbox]{width:auto;flex:none;accent-color:var(--olive);margin-top:5
 .notice{background:var(--sand);border-radius:12px;padding:12px 15px;margin:18px 0}
 #out{white-space:pre-wrap;background:#f7f7f3;border:1px solid var(--line);padding:14px;border-radius:12px;overflow-wrap:anywhere}
 #contactError{overflow-wrap:anywhere}
+#contactError:not(:empty){padding:12px;border-left:4px solid var(--olive);background:#f1f5ea;font-weight:600}
+#contactError[data-state="error"]{border-color:#ad541d;background:#fff2e5;color:#713516}
+#sendSecure:disabled{background:#e5e8dc;color:#37462d;cursor:default}
+#cancelCheck[hidden]{display:none}
 #result[hidden],#form[hidden]{display:none}
 #result .action{display:inline-block}#edit{background:#e5e8dc;color:#263728}
 footer{border-top:1px solid var(--line);margin-top:24px;padding-top:14px;font-size:13px;color:#586257}
@@ -94,7 +98,8 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <label><input type="checkbox" id="remoteConsent">Autorizo el envío y registro de mis datos y trabajos en la bandeja privada de Home Repair JJ para que puedan responder a mi solicitud. <a href="privacidad.html#envio-directo" target="_blank" rel="noopener noreferrer">Privacidad</a>.</label>
 <p class="muted">Si eliges el envío directo, Cloudflare Turnstile comprobará que la solicitud no es automática. Si la comprobación es correcta, Home Repair JJ guardará la solicitud en su bandeja privada de Firebase. También puedes usar el correo o WhatsApp.</p>
 <div id="jjTurnstile"></div>
-<button type="submit" value="remote" id="sendSecure">Enviar solicitud a Home Repair JJ</button>
+<button type="submit" value="remote" id="sendSecure" aria-describedby="contactError">Enviar solicitud a Home Repair JJ</button>
+<button type="button" id="cancelCheck" hidden>Cancelar verificación</button>
 <p class="muted">Se mostrará una referencia solo cuando el servidor confirme el registro. Si falla, puedes usar correo o WhatsApp.</p>
 </div>
 <button type="submit" value="mail">Preparar correo</button>
@@ -118,7 +123,7 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 import {personalRequestLinks} from './jj-personal-request.mjs';
 import {trackWebActivity} from './jj-web-analytics-ui.mjs';
 import {secureDeliveryConfig} from './jj-secure-delivery-config.mjs?v=20261222';
-import {isSecureDeliveryConfigured,prepareSecureRequest,sendSecureRequest,getTurnstileToken} from './jj-secure-delivery.mjs';
+import {isSecureDeliveryConfigured,prepareSecureRequest,sendSecureRequest,getTurnstileToken,loadTurnstile} from './jj-secure-delivery.mjs?v=20261222c';
 import {estimate} from './jj-estimate.mjs';
 import {approvedSimpleJobs,approvedSimpleQuote,simulateApprovedVAT} from './jj-approved-simple-prices.mjs';
 // Seguridad comercial: sin autorización expresa NO hay tarifas expuestas públicamente.
@@ -411,6 +416,7 @@ $('form').addEventListener('submit',e=>{
  $('vatPreview').hidden=validApprovedQuotes.length===0;
  $('vatChoice').value='';renderMaterials();renderVAT();
  requestId=null;
+ if(!sendingSecure){$('sendSecure').disabled=false;$('sendSecure').textContent=sendLabel;}
  $('personalRequest').open=false;
  $('contactError').textContent='';
  $('result').hidden=false;
@@ -421,11 +427,21 @@ const secureDeliveryEnabled=isSecureDeliveryConfigured(secureDeliveryConfig) &&
  secureDeliveryConfig.endpoint==='https://jj-receptor-pruebas.home-repair-jj30-cd4.workers.dev/v1/requests';
 if(secureDeliveryEnabled){
  $('secureDelivery').hidden=false;
+ $('jjTurnstile').before($('contactError'));
  $('sharingNotice').textContent='Puedes calcular una estimación en esta página sin enviar tus respuestas. Después puedes elegir entre WhatsApp, correo o envío directo a Home Repair JJ.';
  $('deliveryNotice').textContent='El envío automático se registra solo tras tu autorización y confirmación del servidor. Correo y WhatsApp siguen requiriendo que confirmes el envío en esas aplicaciones.';
  $('servicePrivacyNotice').textContent='El cálculo orientativo se realiza en el navegador. Solo la solicitud personalizada que autorices y envíes se transmite al receptor privado. No se recogen fotos.';
 }
 let lastSecureAttempt=null,lastSecureConfirmed=null;
+const sendLabel=$('sendSecure').textContent;
+let sendingSecure=false;
+function showDelivery(text,label,state='pending'){
+ const message=$('contactError');
+ message.textContent=text;
+ message.dataset.state=state;
+ $('sendSecure').textContent=label;
+ if(state!=='pending')message.scrollIntoView({block:'nearest'});
+}
 // Un cambio mientras se resuelve Turnstile invalida el envío aún no realizado.
 let secureRevision=0;
 function reviewPendingSubmission(){secureRevision++;}
@@ -438,7 +454,9 @@ function stillAuthorized(revision,id){
 }
 $('contactForm').addEventListener('submit',async e=>{
  e.preventDefault();
+ if(sendingSecure)return;
  $('contactError').textContent='';
+ delete $('contactError').dataset.state;
  if($('result').hidden || !$('contactForm').reportValidity())return;
  if(!requestId){if(!globalThis.crypto?.randomUUID){$('contactError').textContent='No se pudo preparar una referencia segura. Usa Contacto.';return;}requestId=crypto.randomUUID();}
  const fiscalLines=vatLines();
@@ -483,30 +501,58 @@ $('contactForm').addEventListener('submit',async e=>{
   }
   if($('sendSecure').disabled)return;
   const revision=secureRevision;
+  sendingSecure=true;
   $('sendSecure').disabled=true;
-  $('contactError').textContent='Verificando y enviando la solicitud...';
+  const otherButtons=[...$('contactForm').querySelectorAll('button[value="mail"],button[value="wa"]'),$('edit')];
+  otherButtons.forEach(b=>b.disabled=true);
+  const verification=new AbortController();
+  $('cancelCheck').onclick=()=>verification.abort();
+  $('cancelCheck').hidden=false;
+  showDelivery('Si aparece una casilla, márcala una vez. Después, el envío continuará solo.','Verificando…');
   try{
-   const {loadTurnstile}=await import('./jj-secure-delivery.mjs?v=20261221b');
-   const api=await loadTurnstile();
-   const token=await getTurnstileToken({api,siteKey:secureDeliveryConfig.turnstileSiteKey,container:$('jjTurnstile')});
+   const api=await Promise.race([loadTurnstile(),new Promise((_,reject)=>{
+    verification.signal.onabort=()=>reject(Error('verification_cancelled'));
+   })]);
+   verification.signal.onabort=null;
+   const token=await getTurnstileToken({api,signal:verification.signal,siteKey:secureDeliveryConfig.turnstileSiteKey,container:$('jjTurnstile'),onState:state=>{
+    if(state==='interactive'){
+     showDelivery('Marca la casilla de Cloudflare una vez. El envío continuará solo.','Esperando verificación…');
+     $('jjTurnstile').scrollIntoView({block:'nearest'});
+    }else if(state==='loading')showDelivery('Se interrumpió la carga de Cloudflare. Espera un momento.','Cargando verificación…');
+    else showDelivery('Cloudflare está comprobando la respuesta. Espera un momento.','Verificando…');
+   }});
+   $('cancelCheck').hidden=true;
    if(!stillAuthorized(revision,payload.requestId)){
-    $('contactError').textContent='El formulario ha cambiado. Revisa los datos y las autorizaciones antes de enviar.';
+    showDelivery('El formulario ha cambiado. Revisa los datos y las autorizaciones antes de enviar.',sendLabel,'error');
     return;
    }
+   showDelivery('Verificación completada. Espera a que aparezca la referencia.','Enviando…');
    lastSecureAttempt={id:payload.requestId,snapshot};
    const delivered=await sendSecureRequest({config:secureDeliveryConfig,payload,token});
    if(delivered.ok){
     lastSecureConfirmed={id:payload.requestId};
-    $('contactError').textContent='Solicitud registrada correctamente. Referencia: '+delivered.id;
-    $('contactError').scrollIntoView({block:'nearest'});
+    showDelivery('Solicitud registrada correctamente. Referencia: '+delivered.id,'Solicitud enviada','success');
    }else if(delivered.error==='reference_conflict'){
-    $('contactError').textContent='Ya hay otra solicitud con esta referencia. Contacta por correo o WhatsApp.';
+    showDelivery('Ya hay otra solicitud con esta referencia. Contacta por correo o WhatsApp.',sendLabel,'error');
    }else{
-    $('contactError').textContent='No se ha podido confirmar la recepción. Puedes reintentar con la misma referencia o usar correo o WhatsApp.';
+    showDelivery('No se ha podido confirmar la recepción. Puedes reintentar con la misma referencia o usar correo o WhatsApp.','Reintentar envío','error');
    }
-  }catch{
-   $('contactError').textContent='No se ha podido verificar el envío. Utiliza correo o WhatsApp o reintenta más tarde.';
-  }finally{$('sendSecure').disabled=false;}
+  }catch(error){
+   if(verification.signal.aborted){
+    showDelivery('Verificación cancelada. Puedes elegir cómo enviar la solicitud.',sendLabel,'cancelled');
+    return;
+   }
+   const reason=error?.message==='verification_timeout'?'Se agotó el tiempo de verificación.':
+    error?.message==='verification_failed'?'Cloudflare no pudo completar la comprobación.':'No se ha podido verificar el envío.';
+   const code=/^[0-9]{6}$/.test(error?.code)?' Código de Cloudflare '+error.code+'.':'';
+   showDelivery(reason+code+' Este intento no se ha enviado. Puedes reintentar o usar correo o WhatsApp sin volver a rellenar el formulario.','Reintentar verificación','error');
+  }finally{
+   $('cancelCheck').hidden=true;
+   $('cancelCheck').onclick=null;
+   sendingSecure=false;
+   $('sendSecure').disabled=lastSecureConfirmed?.id===requestId;
+   otherButtons.forEach(b=>b.disabled=false);
+  }
   return;
  }
  void trackWebActivity('contact_open');

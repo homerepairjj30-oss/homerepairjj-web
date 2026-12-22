@@ -52,25 +52,44 @@ export async function sendSecureRequest({config,payload,token,fetcher=fetch}={})
    ?{ok:true,id:data.id}:{ok:false,error:'not_confirmed'};
  }catch{return {ok:false,error:'not_confirmed'};}
 }
-export async function getTurnstileToken({siteKey,container,api,timeoutMs=120000}={}){
+export async function getTurnstileToken({siteKey,container,api,timeoutMs=120000,onState=()=>{},signal}={}){
  if(!siteKey||!container||!api?.render||!api?.execute||!api?.remove)throw Error('verification_unavailable');
- let widget=null,settled=false,timer;
+ let widget=null,settled=false,timer,recovering=false;
  return await new Promise((resolve,reject)=>{
-  const finish=(value)=>{
+  const remove=()=>{if(widget!=null){try{api.remove(widget);}catch{}widget=null;}};
+  const cancel=()=>finish(null,'verification_cancelled');
+  const finish=(value,reason='verification_unavailable',code='')=>{
    if(settled)return;
    settled=true;clearTimeout(timer);
-   // Remove the completed widget to avoid reusing a one-time token.
-   if(widget!==null){try{api.remove(widget);}catch{}}
-   value?resolve(value):reject(Error('verification_unavailable'));
+   signal?.removeEventListener('abort',cancel);
+   remove();
+   value?resolve(value):reject(Object.assign(Error(reason),{code}));
   };
-  timer=setTimeout(()=>finish(null),timeoutMs);
+  const timeout=()=>finish(null,'verification_timeout');
+  if(signal?.aborted){cancel();return;}
+  signal?.addEventListener('abort',cancel,{once:true});
+  timer=setTimeout(timeout,timeoutMs);
   try{
    widget=api.render(container,{
-    sitekey:siteKey,action:'jj_request',execution:'execute',appearance:'interaction-only',
+    sitekey:siteKey,action:'jj_request',execution:'execute',appearance:'execute',
+    language:'es',size:container.clientWidth<300?'compact':'flexible',
+    'response-field':false,
+    'before-interactive-callback':()=>{if(!settled)onState('interactive');},
+    'after-interactive-callback':()=>{if(!settled)onState('checking');},
     callback:t=>finish(typeof t==='string'&&t?t:null),
-    'error-callback':()=>{finish(null);return true},
-    'expired-callback':()=>finish(null),'timeout-callback':()=>finish(null)
+    'error-callback':err=>{
+     if(settled)return true;
+     const code=/^[0-9]{6}$/.test(String(err))?String(err):'';
+     // Dejar que Turnstile recupere una carga interrumpida del marco una vez.
+     if(code==='200500'&&!recovering){recovering=true;onState('loading');return false;}
+     if(code==='110600'||code==='110620')timeout();
+     else finish(null,'verification_failed',code);
+     return true;
+    },
+    'expired-callback':timeout,'timeout-callback':timeout
    });
+   if(settled){remove();return;}
+   if(widget==null){finish(null);return;}
    api.execute(widget);
   }catch{finish(null);}
  });
