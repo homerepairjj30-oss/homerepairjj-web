@@ -1,5 +1,5 @@
 // Lectura pública, sin credenciales ni formularios, para comprobar qué web se
-// entrega realmente por Cloudflare y que el receptor privado sigue cerrado.
+// entrega realmente por Cloudflare y que el destino autorizado está disponible.
 export const siteOrigin='https://homerepairjj.es';
 export const workerUrl='https://jj-receptor-pruebas.home-repair-jj30-cd4.workers.dev/v1/requests';
 
@@ -33,13 +33,14 @@ export async function inspectPublicReadiness({fetcher=fetch}={}){
  check('asistente_jj_accesible',assistant.status===200&&/id="contactForm"/.test(assistant.text)&&/jj-secure-delivery-config\.mjs/.test(assistant.text));
  check('contacto_con_acceso_a_jj',contact.status===200&&/Preparar una valoración con JJ/.test(contact.text));
  check('contacto_directo_telefono_y_whatsapp',contact.status===200&&/href="tel:\+34614064358"/.test(contact.text)&&/Escribir por WhatsApp/.test(contact.text)&&/data-jj-track-contact/.test(contact.text));
- check('envio_automatico_publico_apagado',secure.status===200&&/enabled\s*:\s*false\b/.test(secure.text)&&/endpoint\s*:\s*''/.test(secure.text));
+ check('envio_directo_con_destino_jj',secure.status===200&&/enabled\s*:\s*true\b/.test(secure.text)&&
+  secure.text.includes("endpoint:'"+workerUrl+"'")&&assistant.text.includes('id="remoteConsent"')&&assistant.text.includes('id="sendSecure"'));
  check('estadisticas_publicas_apagadas',analytics.status===200&&/enabled\s*:\s*false\b/.test(analytics.text)&&/endpoint\s*:\s*''/.test(analytics.text));
- let workerDisabled=false;
- if(worker.status===503){
-  try{workerDisabled=JSON.parse(worker.text)?.receptorActivo===false;}catch{}
+ let workerEnabled=false;
+ if(worker.status===200){
+  try{workerEnabled=JSON.parse(worker.text)?.receptorActivo===true;}catch{}
  }
- check('receptor_de_pruebas_cerrado',workerDisabled);
+ check('receptor_clientes_disponible',workerEnabled);
  return {ok:checks.every(x=>x.ok),checks,
   note:'La comprobación es solo de lectura. NO valida Turnstile, escritura Firebase, avisos móviles ni estadísticas reales.'};
 }

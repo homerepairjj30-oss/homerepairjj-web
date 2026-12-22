@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Validar que la auditoría falla cerrado sin escribir datos
+      - name: Comprobar el diagnóstico sin escribir datos
         run: node --test tests/jj-live-audit.test.mjs
-      - name: Comprobar dominio público y receptor de pruebas cerrados
+      - name: Verificar la web publicada y el receptor de clientes
         run: node checks/jj-web-live-audit.mjs
