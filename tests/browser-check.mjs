@@ -91,8 +91,10 @@ try{
   assert.match(await estado.innerText(),/formulario ha cambiado/);
   assert.equal(envios,0);
   await page.locator('#remoteConsent').check();
+  const recibidas=[];
   await page.route('https://jj-receptor-pruebas.home-repair-jj30-cd4.workers.dev/**',r=>{
    envios++;
+   recibidas.push(r.request().postDataJSON());
    return r.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'http://127.0.0.1:8765'},json:{received:true,id:r.request().postDataJSON().requestId}});
   });
   await enviar.click();
@@ -101,6 +103,18 @@ try{
   assert.match(await estado.innerText(),/registrada correctamente/);
   assert.equal(envios,1);
   assert.equal(await enviar.isDisabled(),true);
+  const comprobarFicha=async()=>{
+   const count=recibidas.length;
+   await page.locator('#personalRequest summary').click();
+   await page.locator('#contactConsent').check();
+   await page.locator('#remoteConsent').check();
+   await enviar.click();
+   await page.getByText('Esperando verificación…').waitFor({timeout:3000});
+   await page.evaluate(()=>window.retoLocal.callback('local'));
+   await page.getByText('Solicitud enviada',{exact:true}).waitFor({timeout:5000});
+   assert.equal(recibidas.length,count+1);
+   return recibidas.at(-1);
+  };
   await page.locator('#remoteConsent').uncheck();
   await page.locator('#contactForm button[value=wa]').click();
   const urls=await page.evaluate(()=>window.__opened);
@@ -153,6 +167,9 @@ try{
   assert.match(await page.locator('#vatBreakdown').innerText(),/726,00 €/);
   assert.match(await page.locator('#materialTotal').innerText(),/1[.\u00a0\u202f]?000,00 €/);
   assert.equal(await page.getByText('Referencia de proveedor',{exact:true}).count(),0);
+  const varias=await comprobarFicha();
+  assert.match(varias.materials,/1[.\u00a0\u202f]?000,00 €/);
+  assert.ok(varias.jobs.find(j=>j.job==='Colocar parquet SPC').answers.some(a=>a.question==='Suministro orientativo sin IVA'&&/000,00 €/.test(a.answer)));
   await page.locator('#edit').click();
   await page.locator('#tasks input[value="Colocar parquet SPC"]').uncheck();
   await page.locator('#tasks input[value="Retirar rodapié"]').uncheck();
@@ -161,10 +178,17 @@ try{
   await page.locator('#details').fill('Cambiar un váter');
   await page.locator('#form button[type=submit]').click();
   assert.match(await page.locator('#materialTotal').innerText(),/220,00 €/);
+  const una=await comprobarFicha();
+  assert.equal(una.materials,'Previsión global de suministro sin IVA · 220,00 € · por confirmar');
+  assert.equal(una.jobs[0].job,'Cambiar váter');
+  assert.notEqual(una.requestId,varias.requestId);
   await page.locator('#edit').click();
   await page.locator('#own').check();
   await page.locator('#form button[type=submit]').click();
   assert.equal(await page.locator('#materialSection').isVisible(),false);
+  const propios=await comprobarFicha();
+  assert.equal(propios.materials,'Los aporta el cliente');
+  assert.ok(!JSON.stringify(propios.jobs).includes('220,00'));
   await page.locator('#edit').click();
   await page.locator('#tasks input[value="Cambiar váter"]').uncheck();
   await page.locator('#jobSearch').fill('cisterna');
