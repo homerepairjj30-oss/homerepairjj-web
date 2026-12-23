@@ -31,6 +31,10 @@ export async function inspectPublicReadiness({fetcher=fetch}={}){
  check('version_actual_de_la_portada',home.status===200&&/jj-web-analytics-ui\.mjs/.test(home.text));
  check('portada_con_presupuesto_visible',home.status===200&&/Pedir presupuesto con JJ/.test(home.text)&&/data-jj-track-contact/.test(home.text));
  check('asistente_jj_accesible',assistant.status===200&&/id="contactForm"/.test(assistant.text)&&/jj-secure-delivery-config\.mjs/.test(assistant.text));
+ // Detecta una versión antigua en la caché incluso si el botón ya estaba activo.
+ const summary=assistant.text.match(/prepareSecureRequest\(\s*\{[\s\S]*?\bmaterials\s*:([\s\S]*?),\s*waste\s*:/)?.[1]??'';
+ check('asistente_con_prevision_de_suministro',assistant.status===200&&
+  /de suministro sin IVA/i.test(summary)&&/euro\(\s*mats\.amount\s*\)/.test(summary));
  check('contacto_con_acceso_a_jj',contact.status===200&&/Preparar una valoración con JJ/.test(contact.text));
  check('contacto_directo_telefono_y_whatsapp',contact.status===200&&/href="tel:\+34614064358"/.test(contact.text)&&/Escribir por WhatsApp/.test(contact.text)&&/data-jj-track-contact/.test(contact.text));
  check('envio_directo_con_destino_jj',secure.status===200&&/enabled\s*:\s*true\b/.test(secure.text)&&

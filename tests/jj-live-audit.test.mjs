@@ -4,7 +4,7 @@ import {inspectPublicReadiness,siteOrigin,workerUrl} from '../checks/jj-web-live
 
 const pages=new Map([
  [siteOrigin+'/',{status:200,body:'<html><title>Home Repair JJ</title><a href="asistente.html">Pedir presupuesto con JJ</a><a data-jj-track-contact href="https://wa.me/34614064358">WhatsApp</a><script type="module" src="jj-web-analytics-ui.mjs"></script></html>'}],
- [siteOrigin+'/asistente.html',{status:200,body:'<form id="contactForm"><input id="remoteConsent"><button id="sendSecure"></button></form><script>jj-secure-delivery-config.mjs</script>'}],
+ [siteOrigin+'/asistente.html',{status:200,body:'<form id="contactForm"><input id="remoteConsent"><button id="sendSecure"></button></form><script>jj-secure-delivery-config.mjs; prepareSecureRequest({materials:\' de suministro sin IVA · \'+euro(mats.amount),waste:valor})</script>'}],
  [siteOrigin+'/contacto.html',{status:200,body:'Preparar una valoración con JJ <a href="tel:+34614064358">Llamar</a><a href="https://wa.me/34614064358" data-jj-track-contact>Escribir por WhatsApp</a>'}],
  [siteOrigin+'/jj-secure-delivery-config.mjs',{status:200,body:"enabled:true, endpoint:'"+workerUrl+"'"}],
  [siteOrigin+'/jj-web-analytics-config.mjs',{status:200,body:"enabled:false, endpoint:''"}],
@@ -23,7 +23,7 @@ test('diagnóstico público es de solo lectura y valida el destino y el receptor
  const {calls,fetcher}=mock();
  const report=await inspectPublicReadiness({fetcher});
  assert.equal(report.ok,true);
- assert.equal(report.checks.length,9);
+ assert.equal(report.checks.length,10);
  assert.deepEqual(calls.map(x=>x.url),[siteOrigin+'/',siteOrigin+'/asistente.html',
   siteOrigin+'/contacto.html',siteOrigin+'/jj-secure-delivery-config.mjs',
   siteOrigin+'/jj-web-analytics-config.mjs',workerUrl]);
@@ -78,4 +78,11 @@ test('el mantenimiento del receptor o el botón desactivado se detectan como int
   const report=await inspectPublicReadiness({fetcher:mock(new Map([item])).fetcher});
   assert.equal(report.ok,false);
  }
+});
+
+test('distingue el asistente anterior aunque tenga el botón de envío',async()=>{
+ const url=siteOrigin+'/asistente.html';
+ const body=pages.get(url).body.replace(/materials:.*?,waste:/,"materials:'Suministro por valorar',waste:");
+ const report=await inspectPublicReadiness({fetcher:mock(new Map([[url,{body,status:200}]])).fetcher});
+ assert.deepEqual(report.checks.filter(row=>!row.ok).map(row=>row.name),['asistente_con_prevision_de_suministro']);
 });
