@@ -55,7 +55,7 @@ test('un acuse genérico no confirma disponibilidad',async()=>{
  assert.equal(report.ok,false);
  assert.equal(report.checks.find(x=>x.name==='receptor_clientes_disponible').ok,false);
 });
-test('rechaza un destino ajeno y la activación de la analítica',async()=>{
+test('rechaza un destino ajeno para las fichas y las estadísticas',async()=>{
  const overrides=new Map([
   [siteOrigin+'/jj-secure-delivery-config.mjs',{status:200,body:"enabled:true, endpoint:'https://test.invalid'"}],
   [siteOrigin+'/jj-web-analytics-config.mjs',{status:200,body:"enabled:true, endpoint:'https://test.invalid'"}]
@@ -63,7 +63,7 @@ test('rechaza un destino ajeno y la activación de la analítica',async()=>{
  const report=await inspectPublicReadiness({fetcher:mock(overrides).fetcher});
  assert.equal(report.ok,false);
  assert.equal(report.checks.find(x=>x.name==='envio_directo_con_destino_jj').ok,false);
- assert.equal(report.checks.find(x=>x.name==='estadisticas_publicas_apagadas').ok,false);
+ assert.equal(report.checks.find(x=>x.name==='estadisticas_solo_destino_propio_o_apagadas').ok,false);
 });
 test('corte de red no se convierte en confirmación',async()=>{
  const fetcher=async()=>{throw Error('offline')};
@@ -85,4 +85,12 @@ test('distingue el asistente anterior aunque tenga el botón de envío',async()=
  const body=pages.get(url).body.replace(/materials:.*?,waste:/,"materials:'Suministro por valorar',waste:");
  const report=await inspectPublicReadiness({fetcher:mock(new Map([[url,{body,status:200}]])).fetcher});
  assert.deepEqual(report.checks.filter(row=>!row.ok).map(row=>row.name),['asistente_con_prevision_de_suministro']);
+});
+
+test('admite solo el destino de estadísticas independiente con versión de permiso conocida',async()=>{
+ for(const consentVersion of [1,2]){
+  const body="enabled:true,endpoint:'"+workerUrl.replace('/requests','/analytics')+"',consentVersion:"+consentVersion;
+  const overrides=new Map([[siteOrigin+'/jj-web-analytics-config.mjs',{status:200,body}]]);
+  assert.equal((await inspectPublicReadiness({fetcher:mock(overrides).fetcher})).ok,consentVersion===1);
+ }
 });

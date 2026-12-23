@@ -10,7 +10,8 @@ try{
   await page.goto('http://127.0.0.1:8765/');
   assert.equal(await page.getByRole('link',{name:'Pedir presupuesto con JJ'}).getAttribute('href'),'asistente.html');
   assert.match(await page.getByRole('link',{name:'Escribir por WhatsApp'}).getAttribute('href'),/^https:\/\/wa\.me\/34614064358/);
-  assert.equal(await page.locator('#jjAnalyticsPanel').count(),0,'No mostrar consentimiento antes de configurar receptor');
+  await page.locator('#jjAnalyticsPanel button').last().click();
+  assert.equal(analyticsRequests.length,0);
   const widget=page.locator('#jj-widget');
   const panel=widget.locator('#jj-panel');
   await panel.waitFor({state:'visible',timeout:8000});
@@ -25,7 +26,7 @@ try{
   await widget.getByRole('button',{name:'Abrir asistente JJ'}).click();
   await widget.getByRole('link',{name:'Cuéntame qué necesitas'}).click();
   await page.waitForURL('**/asistente.html');
-  assert.equal(await page.locator('#jjAnalyticsPanel').count(),0,'No activar estadísticas sin backend');
+  assert.equal(await page.locator('#jjAnalyticsPanel').isVisible(),false);
 
   await page.locator('#tasks input[value="Grifería"]').check();
   await page.locator('#tasks input[value="Pintar paredes"]').check();
@@ -208,10 +209,10 @@ try{
   assert.match(await page.getByRole('link',{name:'Escribir por WhatsApp'}).getAttribute('href'),/^https:\/\/wa\.me\/34614064358/);
   assert.match(await page.getByRole('link',{name:'Enviar un correo'}).getAttribute('href'),/^mailto:home\.repair\.jj30@gmail\.com/);
   assert.equal(await page.getByRole('link',{name:'Preparar una valoración con JJ'}).getAttribute('href'),'asistente.html');
-  assert.equal(await page.locator('#jjAnalyticsPanel').count(),0);
+  assert.equal(await page.locator('#jjAnalyticsPanel').isVisible(),false);
   assert.deepEqual(errors,[]);
   assert.deepEqual(analyticsRequests,[],'Ningún dato analítico sale de la web sin activar');
-  assert.equal(await page.evaluate(()=>localStorage.getItem('jj_analytics_consent_v1')),null);
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('jj_analytics_consent_v1')).value),'denied');
   await page.close();
  }
 }finally{await browser.close();}

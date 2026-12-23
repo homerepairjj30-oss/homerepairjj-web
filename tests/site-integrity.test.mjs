@@ -63,9 +63,9 @@ test('la web conserva todos los canales manuales de contacto',()=>{
  assert.match(contact,/confirma el envío/i);
 });
 
-test('el envío directo solo utiliza el receptor JJ y la analítica sigue desactivada',()=>{
+test('el envío directo solo utiliza el receptor JJ y las estadísticas tienen una ruta separada',()=>{
  assert.equal(secureDeliveryConfig.enabled,true);
  assert.equal(secureDeliveryConfig.endpoint,'https://jj-receptor-pruebas.home-repair-jj30-cd4.workers.dev/v1/requests');
- assert.equal(webAnalyticsConfig.enabled,false);
- assert.equal(webAnalyticsConfig.endpoint,'');
+ assert.equal(webAnalyticsConfig.enabled,true);
+ assert.equal(webAnalyticsConfig.endpoint,secureDeliveryConfig.endpoint.replace('/requests','/analytics'));
 });

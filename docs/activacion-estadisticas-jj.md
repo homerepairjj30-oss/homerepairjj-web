@@ -1,30 +1,16 @@
-# Estadísticas de la web Home Repair JJ — preparación segura
+# Estadísticas propias de Home Repair JJ
 
-**Estado: NO ACTIVADAS.** La configuración `jj-web-analytics-config.mjs` conserva `enabled:false` y `endpoint:''`. El sitio no manda eventos de medición ni necesita un aviso de cookies analíticas en este estado.
+La configuración de la web solo permite el envío tras la elección explícita de «Permitir». El ajuste «Preferencias de estadísticas» está al pie de portada, asistente, contacto, privacidad y cookies. Las dos páginas legales no registran eventos. Para probar el sitio sin sumar actividad, elegir «Rechazar» en el navegador de pruebas antes de navegar. No se puede detectar automáticamente si una visita es del titular.
 
-## Qué está implementado
+## Qué mide el informe
 
-- Interfaz de consentimiento **solo cuando se habilite un receptor auténtico**. Opciones permitir, rechazar y cambiar preferencias. Se almacena únicamente la preferencia y, si hay permiso, un identificador aleatorio de la sesión en ese navegador.
-- Eventos acotados, sin nombre, teléfono, correo, dirección, descripción ni importes:
-  - `page_view`: carga de página.
-  - `jj_open`: entrada al asistente JJ.
-  - `category_interest`: pulsación de una categoría de trabajos permitida.
-  - `quote_preview`: valoración preparada para revisión.
-  - `contact_open`: pulsación para preparar correo o WhatsApp. **No** supone que el mensaje se haya enviado.
-- El servidor debe contestar con `{received:true,eventId:<mismo identificador>}` para considerar aceptado el evento; una respuesta 200 por sí sola no acredita recepción.
-- Contrato alineado con el prototipo **privado** de `homerepairjj-app/herramientas/jj-web-analytics.mjs`. No se considera evidencia de que ese prototipo esté en producción.
+- Vistas en portada, asistente y contacto. Una carga o una recarga con permiso genera una vista.
+- Sesiones diarias de pestaña, con renovación al cambiar de día en Madrid. Una sesión no equivale a una persona.
+- Sesiones que abren el asistente, seleccionan una categoría del listado permitido, calculan o abren un medio de contacto. Son indicadores independientes, no ventas ni mensajes confirmados.
+- Informe privado de totales los lunes, de lunes a domingo. La primera semana solo cubrirá los días posteriores a la activación. Los clics de Search Console se presentan por separado.
 
-## Pasos obligatorios antes de activar
+## Verificación y mantenimiento
 
-1. Confirmar con el propietario si ya hay estadísticas de Cloudflare/GA4 en configuración externa, para evitar duplicados.
-2. Desplegar y revisar un receptor real con HTTPS, CORS limitado a `https://homerepairjj.es`, límite de peticiones, protección antispam, deduplicación, control de retención y datos agregados; nunca registrar los ID de sesiones junto con formularios identificativos. No exponer claves ni credenciales al navegador.
-3. Revisar la política de privacidad/cookies con el proveedor concreto, el plazo real de conservación y la forma de retirar consentimiento; verificar el cumplimiento normativo aplicable antes de cualquier rastreo.
-4. Probar desde móvil y ordenador con consentimientos **rechazado**, **aceptado** y **revocado**, y con red sin conexión. Confirmar que no hay peticiones antes de aceptar ni después de revocar.
-5. Verificar los conteos de visitas y eventos en el receptor. No confundir sesiones, clics de Google, solicitudes verdaderamente registradas ni mensajes preparados.
-6. Solo entonces indicar `enabled:true` y configurar un `endpoint` verificado que termine exactamente en `/v1/analytics`. Probar la publicación real en homerepairjj.es y preparar un procedimiento de reversión.
+La prueba de navegador intercepta las peticiones desde el sitio local. Comprueba en móvil y escritorio el rechazo, el permiso, el cambio de preferencia desde otra pestaña y los fallos de red. La comprobación de producción del receptor usa un espacio de ensayo distinto. La ruta pública de medición no admite leer recuentos. La revisión de disponibilidad comprueba la configuración de destino y permite el apagado de emergencia.
 
-## Datos que NO entrega el sistema actual
-
-La web estática no puede, por sí sola, saber cuántas personas únicas visitan el sitio, cuántos clientes reales hacen un encargo ni si el usuario ha enviado el correo/WhatsApp que abrió. El seguimiento de solicitudes requiere el receptor privado, pruebas con datos ficticios y confirmación de persistencia. Los avisos automáticos al propietario dependen, por separado, de Firebase/Cloudflare y del dispositivo registrado.
-
-**No activar recepción automática de solicitudes ni estadísticas sin terminar la validación real y la información de privacidad.**
+Para suspender el envío, publicar la configuración desactivada con endpoint vacío, ajustar las pruebas de estado y verificar que no se generan peticiones nuevas. Mantener el servicio de solicitudes, la protección de formularios y las tareas de limpieza. No ejecutar flujos de mantenimiento del receptor de solicitudes para detener estadísticas. Para reactivar, volver a validar el consentimiento, la documentación, el destino y los conteos de prueba.
