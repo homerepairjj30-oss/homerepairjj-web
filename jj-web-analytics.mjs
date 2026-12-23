@@ -17,31 +17,42 @@ export function isWebAnalyticsConfigured(config){
 // Las dependencias se inyectan para poder probar consentimiento y red sin navegador.
 export function createWebAnalytics({config,fetcher,local,session,uuid}={}){
  const active=isWebAnalyticsConfigured(config);
- let temporaryChoice=null,temporarySession=null;
- const getStored=(store,key)=>{try{return store?.getItem(key)??null;}catch{return null;}};
- const save=(store,key,value)=>{try{store?.setItem(key,value);}catch{}};
- const remove=(store,key)=>{try{store?.removeItem(key);}catch{}};
- const getChoice=()=>{
+ let fallback=null,temporarySession=null;
+ const read=(store,key)=>{try{return store?.getItem(key)??null}catch{return null}};
+ const save=(store,key,value)=>{
+  try{store?.setItem(key,value);return store?.getItem(key)===value}catch{return false}
+ };
+ const remove=(store,key)=>{try{store?.removeItem(key)}catch{}};
+ const forget=()=>{temporarySession=null;remove(session,SESSION_KEY)};
+ function getChoice(){
   if(!active)return 'unavailable';
-  const stored=getStored(local,CONSENT_KEY);
-  return temporaryChoice??(stored==='accepted'||stored==='denied'?stored:'unknown');
- };
- const setChoice=value=>{
+  try{
+   const choice=JSON.parse(fallback??read(local,CONSENT_KEY));
+   if(['accepted','denied'].includes(choice?.value)&&Number.isSafeInteger(choice.until)&&choice.until>Date.now())return choice.value;
+  }catch{}
+  return 'unknown';
+ }
+ function setChoice(value){
   if(!active||!['accepted','denied'].includes(value))return false;
-  temporaryChoice=value;
-  save(local,CONSENT_KEY,value);
-  if(value==='denied'){temporarySession=null;remove(session,SESSION_KEY);}
+  const entry=JSON.stringify({value,until:Date.now()+180*86400000});
+  if(!save(local,CONSENT_KEY,entry)){remove(local,CONSENT_KEY);fallback=entry}
+  else fallback=null;
+  if(value==='denied')forget();
   return true;
- };
+ }
+ function changed(){fallback=null;if(getChoice()!=='accepted')forget()}
  const getSession=()=>{
-  if(!temporarySession){
-   const existing=getStored(session,SESSION_KEY);
-   const id=opaque(existing)?existing:uuid?.();
+  const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Madrid',dateStyle:'short'}).format(Date.now());
+  let record=temporarySession;
+  if(!record)try{record=JSON.parse(read(session,SESSION_KEY))}catch{}
+  if(!opaque(record?.id)||record.day!==day){
+   const id=uuid?.();
    if(!opaque(id))return null;
-   temporarySession=id;
-   save(session,SESSION_KEY,id);
+   record={day,id};
+   save(session,SESSION_KEY,JSON.stringify(record));
   }
-  return temporarySession;
+  temporarySession=record;
+  return record.id;
  };
  const record=async(kind,{category}={})=>{
   if(getChoice()!=='accepted'||!kinds.has(kind)||
@@ -64,5 +75,5 @@ export function createWebAnalytics({config,fetcher,local,session,uuid}={}){
    return receipt?.received===true&&receipt.eventId===eventId;
   }catch{return false;}
  };
- return Object.freeze({getChoice,setChoice,record,isConfigured:()=>active});
+ return Object.freeze({getChoice,setChoice,changed,record,isConfigured:()=>active});
 }

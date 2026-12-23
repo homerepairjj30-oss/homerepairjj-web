@@ -1,68 +1,70 @@
-import {webAnalyticsConfig} from './jj-web-analytics-config.mjs';
-import {createWebAnalytics} from './jj-web-analytics.mjs';
-
-// Solo monta la interfaz cuando hay una ruta de analítica verificada.
-// En el despliegue actual el módulo permanece apagado: ni cookies ni peticiones.
-const safeStorage=key=>{try{return globalThis[key]??null;}catch{return null;}};
+import {webAnalyticsConfig} from './jj-web-analytics-config.mjs?v=20261223';
+import {createWebAnalytics} from './jj-web-analytics.mjs?v=20261223';
+const safeStorage=k=>{try{return globalThis[k]}catch{return null}};
 const client=createWebAnalytics({
- config:webAnalyticsConfig,
- fetcher:(...args)=>fetch(...args),
- local:safeStorage('localStorage'),
- session:safeStorage('sessionStorage'),
+ config:webAnalyticsConfig,fetcher:(...args)=>fetch(...args),
+ local:safeStorage('localStorage'),session:safeStorage('sessionStorage'),
  uuid:()=>globalThis.crypto?.randomUUID?.()
 });
-
 export function trackWebActivity(kind,options){
- // No incluir aquí nunca nombres, teléfonos, texto libre ni referencias comerciales.
- return client.record(kind,options);
+ return client.record(kind,options).catch(()=>false);
 }
-
-function collectInitialEvents(){
- void client.record('page_view');
- if(location.pathname.endsWith('/asistente.html'))void client.record('jj_open');
-}
-
-function initializeConsentUI(){
- if(!client.isConfigured()||typeof document==='undefined'||!document.body)return;
- // El clic abre un canal externo; NO equivale a una consulta enviada.
- // Sin receptor configurado o sin consentimiento, record() no transmite nada.
- document.addEventListener('click',event=>{
-  if(event.target?.closest?.('a[data-jj-track-contact]'))void client.record('contact_open');
+function init(){
+ if(!client.isConfigured())return;
+ const legal=/\/(privacidad|cookies)\.html$/.test(location.pathname);
+ let counted=false;
+ function initial(){
+  if(legal||counted||client.getChoice()!=='accepted')return;
+  counted=true;
+  void trackWebActivity('page_view');
+  if(location.pathname.endsWith('/asistente.html'))void trackWebActivity('jj_open');
+ }
+ if(!legal)document.addEventListener('click',e=>{
+  if(e.target?.closest?.('a[data-jj-track-contact]'))void trackWebActivity('contact_open');
  });
- const styles=document.createElement('style');
- styles.textContent=`#jjAnalyticsPanel{position:fixed;left:16px;bottom:16px;z-index:9800;width:min(380px,calc(100vw - 32px));padding:16px;background:#fff;color:#243126;border:1px solid #d6d9ce;border-radius:16px;box-shadow:0 12px 32px #26312635;font:15px/1.45 system-ui,sans-serif}
- #jjAnalyticsPanel[hidden]{display:none}#jjAnalyticsPanel p{margin:0 0 12px}#jjAnalyticsPanel button{display:inline-block;margin:4px 8px 0 0;padding:10px 12px;border-radius:10px;background:#495c40;color:#fff;border:0;cursor:pointer;font:inherit}
- #jjAnalyticsPanel button.secondary{background:#e8ebdf;color:#253126}#jjAnalyticsPanel button:focus-visible,#jjAnalyticsSettings:focus-visible{outline:3px solid #b7a274;outline-offset:3px}
- #jjAnalyticsSettings{background:none;color:inherit;border:0;text-decoration:underline;font:inherit;cursor:pointer;padding:4px 0}`;
- document.head.append(styles);
+ const style=document.createElement('style');
+ style.textContent=`
+ #jjAnalyticsPanel{box-sizing:border-box;position:fixed;left:14px;bottom:max(14px,env(safe-area-inset-bottom));z-index:10001;width:min(398px,calc(100vw - 28px));max-height:62dvh;overflow:auto;padding:17px 19px;background:#fffdf7;color:#273620;border:1px solid #d6d9ce;border-radius:17px;box-shadow:0 10px 32px #26312633;font:15px/1.4 system-ui,sans-serif}
+ #jjAnalyticsPanel[hidden]{display:none}#jjAnalyticsPanel strong{font-size:17px}
+ #jjAnalyticsPanel p{color:inherit;margin:5px 0 12px;font:inherit}
+ #jjAnalyticsPanel a{color:inherit;text-decoration:underline}
+ #jjAnalyticsPanel div{display:flex;gap:10px}
+ #jjAnalyticsPanel button{flex:1;margin:0;padding:10px 6px;border-radius:10px;background:#405b36;color:white;border:0;cursor:pointer;font:inherit;font-weight:600;min-height:44px}
+ #jjAnalyticsSettings{display:inline-block;width:auto;margin:0;padding:4px;background:none;border:0;text-decoration:underline;cursor:pointer;color:inherit;font:inherit}
+ #jjAnalyticsPanel button:focus-visible,#jjAnalyticsSettings:focus-visible{outline:3px solid #b7a274;outline-offset:3px}
+ @media(max-width:795px){body:has(#jjAnalyticsPanel:not([hidden])) #jj-widget{visibility:hidden}}
+ `;
+ document.head.append(style);
  const panel=document.createElement('aside');
  panel.id='jjAnalyticsPanel';
- panel.setAttribute('role','region');
  panel.setAttribute('aria-label','Preferencias de estadísticas');
- panel.hidden=client.getChoice()!=='unknown';
- const heading=document.createElement('p');
- const bold=document.createElement('strong');bold.textContent='¿Permites estadísticas anónimas?';
- heading.append(bold);
- const explanation=document.createElement('p');
- explanation.textContent='Nos ayudan a conocer visitas y uso de JJ. No recogemos datos de contacto ni textos de solicitudes para estas métricas. Puedes cambiar tu elección.';
- const yes=document.createElement('button');yes.type='button';yes.textContent='Permitir';
- const no=document.createElement('button');no.type='button';no.className='secondary';no.textContent='Rechazar';
- yes.addEventListener('click',()=>{if(client.setChoice('accepted'))collectInitialEvents();panel.hidden=true;});
- no.addEventListener('click',()=>{client.setChoice('denied');panel.hidden=true;});
- panel.append(heading,explanation,yes,no);
- document.body.append(panel);
+ panel.hidden=legal||client.getChoice()!=='unknown';
+ panel.innerHTML='<strong>¿Permites estadísticas de uso?</strong><p>Home Repair JJ usa almacenamiento del navegador y Cloudflare para contar visitas, servicios consultados y clics, sin incluir tus datos de contacto. Puedes cambiarlo al pie de página. <a href="cookies.html#estadisticas">Más información</a></p><div><button type="button">Permitir</button><button type="button">Rechazar</button></div>';
+ const [yes,no]=panel.querySelectorAll('button');
  const settings=document.createElement('button');
- settings.id='jjAnalyticsSettings';
- settings.type='button';
+ settings.id='jjAnalyticsSettings';settings.type='button';
  settings.textContent='Preferencias de estadísticas';
- settings.addEventListener('click',()=>{panel.hidden=false;yes.focus();});
- const footer=document.querySelector('footer');
- if(footer)footer.append(document.createTextNode(' · '),settings);
- else document.body.append(settings);
- if(client.getChoice()==='accepted')collectInitialEvents();
+ settings.addEventListener('click',()=>{panel.hidden=false;yes.focus()});
+ const footer=document.querySelector('footer .legal-links,footer .footer-links')||document.querySelector('footer');
+ (footer||document.body).append(settings);
+ document.body.append(panel);
+ function choose(value){
+  client.setChoice(value);
+  panel.hidden=true;
+  if(value==='accepted')initial();
+ }
+ yes.onclick=()=>choose('accepted');
+ no.onclick=()=>choose('denied');
+ panel.addEventListener('keydown',e=>{if(e.key==='Escape'){choose('denied');settings.focus({preventScroll:true})}});
+ window.addEventListener('storage',e=>{
+  if(e.key!==null&&e.key!=='jj_analytics_consent_v1')return;
+  client.changed();
+  panel.hidden=legal||client.getChoice()!=='unknown';
+ });
+ window.addEventListener('pageshow',e=>{if(e.persisted){client.changed();panel.hidden=legal||client.getChoice()!=='unknown'}});
+ initial();
 }
-
 if(typeof document!=='undefined'){
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initializeConsentUI,{once:true});
- else initializeConsentUI();
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});
+ else init();
 }

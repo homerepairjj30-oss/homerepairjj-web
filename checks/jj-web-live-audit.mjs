@@ -39,7 +39,10 @@ export async function inspectPublicReadiness({fetcher=fetch}={}){
  check('contacto_directo_telefono_y_whatsapp',contact.status===200&&/href="tel:\+34614064358"/.test(contact.text)&&/Escribir por WhatsApp/.test(contact.text)&&/data-jj-track-contact/.test(contact.text));
  check('envio_directo_con_destino_jj',secure.status===200&&/enabled\s*:\s*true\b/.test(secure.text)&&
   secure.text.includes("endpoint:'"+workerUrl+"'")&&assistant.text.includes('id="remoteConsent"')&&assistant.text.includes('id="sendSecure"'));
- check('estadisticas_publicas_apagadas',analytics.status===200&&/enabled\s*:\s*false\b/.test(analytics.text)&&/endpoint\s*:\s*''/.test(analytics.text));
+ const measurement=workerUrl.replace('/requests','/analytics');
+ const disabled=/enabled\s*:\s*false\b/.test(analytics.text)&&/endpoint\s*:\s*''/.test(analytics.text);
+ const consent=/enabled\s*:\s*true\b/.test(analytics.text)&&analytics.text.includes("endpoint:'"+measurement+"'")&&/consentVersion\s*:\s*1\b/.test(analytics.text);
+ check('estadisticas_solo_destino_propio_o_apagadas',analytics.status===200&&(disabled||consent));
  let workerEnabled=false;
  if(worker.status===200){
   try{workerEnabled=JSON.parse(worker.text)?.receptorActivo===true;}catch{}

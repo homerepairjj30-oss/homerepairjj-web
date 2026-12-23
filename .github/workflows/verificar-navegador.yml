@@ -30,6 +30,7 @@ jobs:
           trap 'kill "$SERVER" || true' EXIT
           for i in {1..20}; do curl -fsS http://127.0.0.1:8765/asistente.html >/dev/null && break; sleep 1; done
           node tests/browser-check.mjs
+          node tests/consent-browser.mjs
           node tests/hero-season-browser.mjs
       - uses: actions/upload-artifact@v4
         with:

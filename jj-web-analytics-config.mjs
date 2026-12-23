@@ -1,7 +1,6 @@
-// Configuración pública sin secretos. No habilitar hasta verificar el receptor,
-// permisos, información de privacidad y los resultados de la prueba real.
+// La medición requiere además la elección expresa del visitante.
 export const webAnalyticsConfig=Object.freeze({
- enabled:false,
- endpoint:'',
+ enabled:true,
+ endpoint:'https://jj-receptor-pruebas.home-repair-jj30-cd4.workers.dev/v1/analytics',
  consentVersion:1
 });

@@ -20,6 +20,7 @@ try {
     await page.route('**/*',route=>route.request().url().startsWith(url)?route.continue():route.abort());
     await page.clock.install({time:new Date(expected.christmas[0])});
     await page.goto(url,{waitUntil:'domcontentloaded'});
+    if(await page.locator("#jjAnalyticsPanel").isVisible())await page.locator("#jjAnalyticsPanel button").last().click();
     await page.locator('.hero[data-jj-season="christmas"][data-jj-season-photo="ready"]').waitFor();
     await page.waitForTimeout(600);
     const widget=page.locator('#jj-widget');
@@ -95,6 +96,7 @@ try {
   await page.route('**/*',route=>route.request().url().startsWith(url)&&!route.request().url().endsWith('hero-navidad-nevada.webp')?route.continue():route.abort());
   await page.clock.install({time:new Date(expected.christmas[0])});
   await page.goto(url,{waitUntil:'domcontentloaded'});
+    if(await page.locator("#jjAnalyticsPanel").isVisible())await page.locator("#jjAnalyticsPanel button").last().click();
   await page.locator('.hero[data-jj-season="christmas"][data-jj-season-photo="fallback"]').waitFor();
   assert.match(await page.locator('.hero').evaluate(el=>getComputedStyle(el).backgroundImage),/hero-navidad\.webp/);
   await page.close();

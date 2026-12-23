@@ -10,14 +10,14 @@ const fakeStore=()=>{
   removeItem:k=>items.delete(k),dump:()=>[...items.entries()]};
 };
 const ids=()=>{let i=0;return ()=>'jj_event_'+String(++i).padStart(24,'0');};
-test('sitio principal mantiene analítica desactivada por defecto',()=>{
- assert.equal(webAnalyticsConfig.enabled,false);
- assert.equal(isWebAnalyticsConfigured(webAnalyticsConfig),false);
+test('medición configurada con permiso previo',()=>{
+ assert.equal(webAnalyticsConfig.enabled,true);
+ assert.equal(isWebAnalyticsConfigured(webAnalyticsConfig),true);
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  assert.match(html,/jj-widget\.js/);
  assert.match(html,/jj-web-analytics-ui\.mjs/);
  const assistant=readFileSync(new URL('../asistente.html',import.meta.url),'utf8');
- assert.match(assistant,/import \{trackWebActivity\} from '\.\/jj-web-analytics-ui\.mjs';/);
+ assert.match(assistant,/import \{trackWebActivity\} from '\.\/jj-web-analytics-ui\.mjs\?v=20261223';/);
  for(const event of ['quote_preview','category_interest','contact_open'])assert.match(assistant,new RegExp("trackWebActivity\\('"+event+"'"));
 
 });
@@ -33,7 +33,7 @@ test('solo HTTPS y ruta exacta sin credenciales ni parámetros',()=>{
 test('sin activación no toca almacenamiento ni hace solicitudes',async()=>{
  let touched=0,calls=0;
  const storage={getItem(){touched++;throw Error('forbidden')},setItem(){touched++;throw Error('forbidden')},removeItem(){touched++;throw Error('forbidden')}};
- const client=createWebAnalytics({config:webAnalyticsConfig,local:storage,session:storage,uuid:ids(),fetcher:async()=>{calls++;}});
+ const client=createWebAnalytics({config:{...webAnalyticsConfig,enabled:false},local:storage,session:storage,uuid:ids(),fetcher:async()=>{calls++;}});
  assert.equal(client.getChoice(),'unavailable');
  assert.equal(client.setChoice('accepted'),false);
  assert.equal(await client.record('page_view'),false);
@@ -106,4 +106,30 @@ test('solo confirma recepción ante respuesta válida; falla sin filtrar conteni
  client.setChoice('accepted');
  assert.equal(await client.record('page_view'),false);
  assert.equal(payloads.length,1);
+});
+test('se respeta la retirada en otra pestaña incluso tras aceptar aquí',async()=>{
+ const local=fakeStore(),session=fakeStore();
+ const options={config,local,session,uuid:ids(),fetcher:async(_url,o)=>Response.json({received:true,eventId:JSON.parse(o.body).eventId})};
+ const a=createWebAnalytics(options),b=createWebAnalytics({...options,session:fakeStore()});
+ a.setChoice('accepted');assert.ok(await a.record('page_view'));
+ b.setChoice('denied');a.changed();
+ assert.equal(a.getChoice(),'denied');assert.equal(await a.record('jj_open'),false);
+ assert.equal(session.dump().length,0);
+});
+test('preferencia limitada y rotación de sesión a medianoche de Madrid',async t=>{
+ let time=Date.parse('2026-12-22T22:59Z');
+ t.mock.method(Date,'now',()=>time);
+ const seen=[];
+ const a=createWebAnalytics({config,local:fakeStore(),session:fakeStore(),uuid:ids(),fetcher:async(_url,o)=>{
+  const x=JSON.parse(o.body);seen.push(x.sessionId);return Response.json({received:true,eventId:x.eventId});
+ }});
+ a.setChoice('accepted');await a.record('page_view');time+=120000;await a.record('jj_open');
+ assert.equal(seen.length,2);assert.notEqual(seen[0],seen[1]);
+ time+=180*86400000;assert.equal(a.getChoice(),'unknown');assert.equal(await a.record('page_view'),false);
+});
+test('sin almacenamiento o sin red el formulario puede seguir funcionando',async()=>{
+ const store={getItem(){throw Error()},removeItem(){throw Error()},setItem(){throw Error()}};
+ const client=createWebAnalytics({config,uuid:ids(),local:store,session:store,fetcher:async()=>{throw Error('offline')}});
+ client.setChoice('accepted');
+ assert.equal(await client.record('jj_open'),false);client.setChoice('denied');assert.equal(client.getChoice(),'denied');
 });
