@@ -472,6 +472,10 @@ $('contactForm').addEventListener('submit',async e=>{
    const answers=[];
    if(simpleQuantities.has(job))answers.push({question:'Cantidad declarada',answer:String(quantityFor(job))+' unidades'});
    if(workMeasurements.has(job))answers.push({question:'Medida declarada',answer:String(workMeasurements.get(job))+' '+measureSpecs[job][1]});
+   const supply=mats.lines?.find(line=>line.job===job);
+   if(!$('own').checked&&selected.size>1&&supply){
+    answers.push({question:'Suministro orientativo sin IVA',answer:euro(supply.amount)});
+   }
    const quote=validApprovedQuotes.find(q=>q.row.job===job);
    if(quote)answers.push({question:'Valoración orientativa sin IVA',answer:(quote.result.price.min===quote.result.price.max?String(quote.result.price.min):quote.result.price.min+'–'+quote.result.price.max)+' €; materiales aparte, sujeto a revisión'});
    return {job,answers};
@@ -482,7 +486,9 @@ $('contactForm').addEventListener('submit',async e=>{
     requestId,name:$('customerName').value,phone:$('customerPhone').value,
     email:$('customerEmail').value,town:$('town').value,notes:$('details').value,
     jobs,condition:$('surface').value,
-    materials:$('own').checked?'Los aporta el cliente':'Suministro por valorar',
+    materials:$('own').checked?'Los aporta el cliente':
+     mats.amount>0?'Previsión '+(mats.pending.length?'parcial':'global')+' de suministro sin IVA · '+euro(mats.amount)+' · por confirmar':
+     'Suministro por valorar',
     waste:$('waste').checked?'Retirada solicitada':'No solicitada',
     consent:$('contactConsent').checked,remoteConsent:$('remoteConsent').checked
    });
