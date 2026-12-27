@@ -217,6 +217,13 @@ try{
   const base='http://127.0.0.1:8765/';
   await page.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());
   await page.goto(base);
+  await page.getByRole('link',{name:'App de gestión',exact:true}).click({timeout:6000});
+  await page.waitForURL(base+'app.html');
+  assert.equal(await page.locator('h1').innerText(),'Home Repair JJ');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  assert.equal(await page.getByRole('link',{name:'Política de privacidad',exact:true}).getAttribute('href'),'privacidad.html');
+  await page.getByRole('link',{name:'Volver a la web'}).click();
+  await page.waitForURL(base);
   const links=await page.locator('#servicios .service-link').evaluateAll(as=>as.map(a=>a.getAttribute('href')));
   assert.equal(links.length,8);
   assert.equal(new Set(links).size,8);

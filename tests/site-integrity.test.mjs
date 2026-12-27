@@ -19,7 +19,7 @@ const services=[
  'puertas-muebles-tarragona.html',
  'ventanas-persianas-tarragona.html'
 ];
-const pages=[...services,'index.html','asistente.html','contacto.html',
+const pages=[...services,'index.html','app.html','asistente.html','contacto.html',
  'aviso-legal.html','privacidad.html','cookies.html','accesibilidad.html'];
 const site='https://homerepairjj.es';
 
@@ -107,4 +107,16 @@ test('las páginas de servicios de Tarragona se pueden encontrar, identificar y 
   assert.ok(html.includes('href="https://wa.me/34614064358?'));
  }
  assert.equal(titles.size,services.length);
+});
+
+test('la portada enlaza a la información profesional sin mostrar el bloque de la app',()=>{
+ const home=readFileSync(resolve(root,'index.html'),'utf8');
+ const info=readFileSync(resolve(root,'app.html'),'utf8');
+ assert.doesNotMatch(home,/jj-profesional|Google Search Console|Aplicación privada/i);
+ assert.match(home,/<a href="privacidad\.html">Privacidad<\/a><a href="app\.html"[^>]*>App de gestión<\/a>/);
+ assert.doesNotMatch(home,/noindex/i);
+ assert.match(info,/Google Search Console/);
+ assert.match(info,/href="privacidad\.html"/);
+ assert.match(info,/href="aviso-legal\.html"/);
+ assert.doesNotMatch(info,/\.apk|<form\b|<script\b/i);
 });
