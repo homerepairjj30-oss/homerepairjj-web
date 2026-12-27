@@ -213,6 +213,25 @@ try{
   assert.deepEqual(errors,[]);
   assert.deepEqual(analyticsRequests,[],'Ningún dato analítico sale de la web sin activar');
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('jj_analytics_consent_v1')).value),'denied');
+  // Solo navegación local. No enviamos solicitudes ni abrimos WhatsApp.
+  const base='http://127.0.0.1:8765/';
+  await page.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());
+  await page.goto(base);
+  const links=await page.locator('#servicios .service-link').evaluateAll(as=>as.map(a=>a.getAttribute('href')));
+  assert.equal(links.length,3);
+  for(const path of links){
+   await page.goto(base+path);
+   assert.equal(await page.locator('h1').isVisible(),true);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   assert.equal(await page.locator('#jjAnalyticsPanel').isVisible(),false);
+   await page.locator('summary').first().click();
+   assert.ok(await page.locator('details[open] p').first().isVisible());
+   await page.getByRole('link',{name:'Pedir presupuesto con JJ'}).click();
+   await page.waitForURL(base+'asistente.html');
+   await page.locator('#choices button').first().waitFor({state:'visible'});
+  }
+  assert.deepEqual(errors,[]);
+  assert.deepEqual(analyticsRequests,[]);
   await page.close();
  }
 }finally{await browser.close();}

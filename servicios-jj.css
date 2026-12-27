@@ -1,0 +1,52 @@
+/* Servicios de Home Repair JJ */
+:root{--ink:#27321f;--olive:#3d472f;--sand:#e6d4b5;--cream:#f7f3eb;--line:#d9d6cd}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--cream);font:1rem/1.6 "DM Sans",Arial,sans-serif}
+a{color:inherit;text-underline-offset:.2em}
+a:focus-visible,summary:focus-visible{outline:3px solid currentColor;outline-offset:4px}
+.wrap{width:min(1080px,91%);margin:auto}
+header,.intro{color:#fff;background:var(--olive)}
+header .wrap,.brand,.links,.actions,nav{display:flex;align-items:center;flex-wrap:wrap;gap:12px 24px}
+header .wrap{padding:16px 0;justify-content:space-between;border-bottom:1px solid #ffffff38}
+.brand{font:800 1.15rem Manrope,Arial,sans-serif;text-decoration:none;gap:10px}
+.brand img{width:50px;height:50px;object-fit:contain}
+.phone{font-weight:700;color:var(--sand)}
+.intro .wrap{padding:clamp(36px,5vw,68px) 0;display:grid;grid-template-columns:1fr 24%;align-items:center;gap:6%}
+.art{width:100%;fill:none;stroke:var(--sand);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.light{stroke:white}
+h1,h2,h3{font-family:Manrope,Arial,sans-serif;font-weight:800;line-height:1.15;letter-spacing:-.03em;margin:0;text-wrap:balance}
+h1{font-size:clamp(2rem,5.1vw,4rem);max-width:19ch;margin-top:18px}
+h2{font-size:clamp(1.6rem,3.5vw,2.4rem)}
+h3{font-size:1.25rem}
+p{margin:.75rem 0 0}
+.intro p{font-size:1.12rem;max-width:61ch;margin:20px 0 28px}
+.intro .back{color:var(--sand)}
+.actions{gap:12px}
+.actions a{padding:13px 22px;border-radius:32px;border:1px solid var(--sand);text-decoration:none;font-weight:700;line-height:1.4;text-align:center}
+.actions a:first-child{background:var(--sand);color:var(--ink);outline-color:white}
+.actions a:hover{background:#fff;color:var(--ink)}
+.content{display:grid;grid-template-columns:1.5fr 1fr;gap:7%;align-items:start;padding:clamp(40px,6vw,78px) 0}
+article{position:relative;padding-left:44px;margin-top:30px}
+article span{position:absolute;left:0;top:0;color:#6b5636;font-weight:700;font-variant-numeric:tabular-nums}
+aside{background:white;border-radius:22px;border:1px solid var(--line);padding:clamp(22px,3.2vw,40px);box-shadow:0 12px 40px #27321f09}
+aside h2{font-size:1.55rem}
+aside a{display:inline-block;margin-top:16px;font-weight:700}
+.faq{border-top:1px solid var(--line);padding:40px 0}
+.faq h2{margin-bottom:20px}
+details{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;padding:18px 0;font-weight:700;font-size:1.1rem}
+details p{max-width:72ch;margin:0 0 22px}
+nav{padding-bottom:40px}
+footer{padding:26px 0 42px;font-size:.94rem;background:#ede7da}
+footer .links{margin-top:12px}
+@media(max-width:760px){
+  .art{display:none}
+  .intro .wrap,.content{display:block}
+  aside{margin-top:36px}
+  .brand img{width:36px;height:36px}
+  header .wrap{gap:8px;font-size:.94rem}
+  .brand{font-size:1rem;gap:5px}
+  .intro p{font-size:1.04rem}
+  article{padding-left:33px}
+  .actions a{flex:auto}
+}

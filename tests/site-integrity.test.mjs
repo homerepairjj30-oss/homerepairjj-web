@@ -9,7 +9,8 @@ import {webAnalyticsConfig} from '../jj-web-analytics-config.mjs';
 // Verifica enlaces locales y documentos sin visitar dominios externos
 // ni enviar formularios de prueba con datos de clientes.
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
-const pages=['index.html','asistente.html','contacto.html',
+const services=['fontanero-tarragona.html','electricista-tarragona.html','reformas-banos-tarragona.html'];
+const pages=[...services,'index.html','asistente.html','contacto.html',
  'aviso-legal.html','privacidad.html','cookies.html','accesibilidad.html'];
 const site='https://homerepairjj.es';
 
@@ -68,4 +69,30 @@ test('el envío directo solo utiliza el receptor JJ y las estadísticas tienen u
  assert.equal(secureDeliveryConfig.endpoint,'https://jj-receptor-pruebas.home-repair-jj30-cd4.workers.dev/v1/requests');
  assert.equal(webAnalyticsConfig.enabled,true);
  assert.equal(webAnalyticsConfig.endpoint,secureDeliveryConfig.endpoint.replace('/requests','/analytics'));
+});
+
+test('las páginas de servicios de Tarragona se pueden encontrar, identificar y usar',()=>{
+ const home=readFileSync(resolve(root,'index.html'),'utf8');
+ const sitemap=readFileSync(resolve(root,'sitemap.xml'),'utf8');
+ const schema=html=>JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1])['@graph'];
+ const offers=schema(home).find(x=>x.hasOfferCatalog).hasOfferCatalog.itemListElement;
+ const titles=new Set();
+ for(const path of services){
+  const html=readFileSync(resolve(root,path),'utf8');
+  const url=site+'/'+path;
+  assert.ok(home.includes('href="'+path+'"'));
+  assert.ok(sitemap.includes('<loc>'+url+'</loc>'));
+  assert.ok(html.includes('rel="canonical" href="'+url+'"'));
+  assert.doesNotMatch(html,/noindex/i);
+  assert.equal((html.match(/<h1>/g)||[]).length,1);
+  titles.add(html.match(/<title>([^<]+)<\/title>/)[1]);
+  const service=schema(html).find(x=>x['@type']==='Service');
+  assert.equal(service.url,url);
+  assert.ok(offers.some(x=>x.itemOffered['@id']===service['@id']));
+  assert.ok(html.includes('<h1>'+service.name+'</h1>'));
+  assert.ok(html.includes('href="asistente.html"'));
+  assert.ok(html.includes('href="tel:+34614064358"'));
+  assert.ok(html.includes('href="https://wa.me/34614064358?'));
+ }
+ assert.equal(titles.size,services.length);
 });
