@@ -9,7 +9,16 @@ import {webAnalyticsConfig} from '../jj-web-analytics-config.mjs';
 // Verifica enlaces locales y documentos sin visitar dominios externos
 // ni enviar formularios de prueba con datos de clientes.
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
-const services=['fontanero-tarragona.html','electricista-tarragona.html','reformas-banos-tarragona.html'];
+const services=[
+ 'fontanero-tarragona.html',
+ 'electricista-tarragona.html',
+ 'reformas-banos-tarragona.html',
+ 'pintura-pladur-tarragona.html',
+ 'aire-acondicionado-tarragona.html',
+ 'parquet-suelos-tarragona.html',
+ 'puertas-muebles-tarragona.html',
+ 'ventanas-persianas-tarragona.html'
+];
 const pages=[...services,'index.html','asistente.html','contacto.html',
  'aviso-legal.html','privacidad.html','cookies.html','accesibilidad.html'];
 const site='https://homerepairjj.es';
@@ -80,7 +89,10 @@ test('las páginas de servicios de Tarragona se pueden encontrar, identificar y 
  for(const path of services){
   const html=readFileSync(resolve(root,path),'utf8');
   const url=site+'/'+path;
-  assert.ok(home.includes('href="'+path+'"'));
+  const card=home.split('\n').filter(line=>line.includes('<a class="card service-link" href="'+path+'"'));
+  assert.equal(card.length,1);
+  assert.match(card[0],/<a [^>]+><div class="icon">.*<h3 [^>]+>.+<\/h3><p>.+<\/p>.*<\/a>/);
+  assert.equal(card[0].match(/<a /g).length,1);
   assert.ok(sitemap.includes('<loc>'+url+'</loc>'));
   assert.ok(html.includes('rel="canonical" href="'+url+'"'));
   assert.doesNotMatch(html,/noindex/i);

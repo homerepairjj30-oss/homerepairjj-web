@@ -218,9 +218,15 @@ try{
   await page.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());
   await page.goto(base);
   const links=await page.locator('#servicios .service-link').evaluateAll(as=>as.map(a=>a.getAttribute('href')));
-  assert.equal(links.length,3);
-  for(const path of links){
-   await page.goto(base+path);
+  assert.equal(links.length,8);
+  assert.equal(new Set(links).size,8);
+  for(const [index,path] of links.entries()){
+   if(index)await page.goto(base+'#servicios');
+   const card=page.locator('#servicios a.service-link').nth(index);
+   await card.evaluate(link=>link.scrollIntoView({block:'center',behavior:'instant'}));
+   const part=card.locator(viewport.width<600?'.icon':'h3');
+   await part.click({timeout:6000});
+   await page.waitForURL(base+path,{timeout:6000});
    assert.equal(await page.locator('h1').isVisible(),true);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    assert.equal(await page.locator('#jjAnalyticsPanel').isVisible(),false);
