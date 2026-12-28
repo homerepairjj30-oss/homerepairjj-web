@@ -135,7 +135,11 @@ test('la zona de servicio y la ruta de cada servicio coinciden con la informaciÃ
  const business=graph(read('index.html')).find(x=>x.hasOfferCatalog);
  const contact=read('contacto.html');
  assert.match(contact,/id="zona"/);
- assert.match(contact,/30 km/);
+ assert.equal(business.areaServed,'Tarragona y alrededores');
+ assert.match(contact,/Trabajo en Tarragona y alrededores/);
+ for(const file of [...pages,'jj-approved-simple-prices.mjs']){
+  assert.doesNotMatch(read(file),/\b30\s*(?:km|kil[oÃ³]metros)\b/i,file);
+ }
  assert.equal(graph(contact).find(x=>x['@id']===business['@id']).areaServed,business.areaServed);
  for(const path of [...services,shower]){
   const html=read(path);

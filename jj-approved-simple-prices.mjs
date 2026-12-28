@@ -25,7 +25,7 @@ export function approvedSimpleQuote(job,{surface=null,scopeConfirmed=false,local
   if(surface!=='Buen estado aparente' && surface!=='No aplica')return {status:'requires_state',price:null,
     reason:'Selecciona el estado de la instalación.'};
   if(!localAreaConfirmed)return {status:'requires_location',price:null,
-    reason:'Confirma que la obra está en Tarragona o su zona habitual de servicio (aproximadamente 30 km).'};
+    reason:'Confirma que la obra está en Tarragona o alrededores.'};
   if(!scopeConfirmed)return {status:'requires_scope',price:null,
     reason:'Confirma que el trabajo corresponde exactamente al servicio sencillo descrito.'};
   return {status:'orientative_range',price:{min:row.min,max:row.max,vatIncluded:false,
