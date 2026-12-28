@@ -102,7 +102,8 @@ test('las páginas de servicios de Tarragona se pueden encontrar, identificar y 
   assert.equal(service.url,url);
   assert.ok(offers.some(x=>x.itemOffered['@id']===service['@id']));
   assert.ok(html.includes('<h1>'+service.name+'</h1>'));
-  assert.ok(html.includes('href="asistente.html"'));
+  const destination='asistente.html#'+path.replace('-tarragona.html','');
+  assert.equal(html.split('href="'+destination+'"').length-1,2);
   assert.ok(html.includes('href="tel:+34614064358"'));
   assert.ok(html.includes('href="https://wa.me/34614064358?'));
  }

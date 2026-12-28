@@ -233,11 +233,21 @@ try{
    await page.locator('summary').first().click();
    assert.ok(await page.locator('details[open] p').first().isVisible());
    await page.getByRole('link',{name:'Pedir presupuesto con JJ'}).click();
-   await page.waitForURL(base+'asistente.html');
+   await page.waitForURL(base+'asistente.html#'+path.replace('-tarragona.html',''));
    await page.locator('#choices button').first().waitFor({state:'visible'});
+   const expected={
+    electricista:'Electricidad',fontanero:'Fontanería','reformas-banos':'Baño',
+    'pintura-pladur':'Pintura y pladur','parquet-suelos':'Parquet y suelos',
+    'aire-acondicionado':'Climatización','puertas-muebles':'Puertas y muebles',
+    'ventanas-persianas':'Ventanas y persianas'
+   };
+   assert.equal(await page.locator('#choices [aria-pressed=true]').innerText(),expected[path.replace('-tarragona.html','')]);
+   assert.equal(await page.locator('#tasks input:checked').count(),0);
+   assert.ok(await page.locator('#tasks input').count()>1);
   }
   assert.deepEqual(errors,[]);
   assert.deepEqual(analyticsRequests,[]);
   await page.close();
  }
 }finally{await browser.close();}
+await import("./galeria-browser.mjs");

@@ -18,7 +18,7 @@ button:hover,.action:hover{filter:brightness(.94)}button:focus-visible,a:focus-v
 fieldset{border:1px solid var(--line);border-radius:12px;padding:14px;margin:16px 0}legend{font-weight:700;padding:0 7px}
 fieldset label{font-weight:400;display:flex;gap:9px;align-items:flex-start;margin:9px 0}
 input[type=checkbox]{width:auto;flex:none;accent-color:var(--olive);margin-top:5px}
-.category{margin:6px 5px 4px 0;background:#e9eddf;color:#283a2c;border:1px solid #bdc8b8}
+.category{scroll-margin-top:100vh;margin:6px 5px 4px 0;background:#e9eddf;color:#283a2c;border:1px solid #bdc8b8}
 .category[aria-pressed=true]{background:var(--olive);color:white}
 #tasks{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:4px 14px}
 .notice{background:var(--sand);border-radius:12px;padding:12px 15px;margin:18px 0}
@@ -38,12 +38,24 @@ a{color:#254e39}#error{color:#a12619;font-weight:650}#chat{font-weight:600}
 <svg viewBox="0 0 80 80" width="56" height="56" aria-hidden="true"><g stroke="#e9dcc4" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 39C12 25 22 15 32 13M48 13C58 15 68 25 68 39M32 32V12Q32 8 36 8H44Q48 8 48 12V32M40 9V34"/><rect x="7" y="39" width="66" height="8" rx="3"/><rect x="14" y="53" width="22" height="16" rx="6"/><rect x="44" y="53" width="22" height="16" rx="6"/><path d="M36 58q4-4 8 0M14 56l-5-3M66 56l5-3"/></g></svg>
 <div><h1>JJ · Asistente de presupuestos</h1><small>HOME REPAIR JJ · PRESUPUESTO ORIENTATIVO</small></div>
 </header>
-<p><a href="./index.html">← Volver a Home Repair JJ</a></p>
+<p><a href="/">← Volver a Home Repair JJ</a></p>
 <noscript><p>El asistente necesita JavaScript. Puedes solicitar presupuesto directamente desde <a href="contacto.html">Contacto</a>.</p></noscript>
 <p id="chat">¡Hola! Soy JJ. Cuéntame qué reparación o reforma necesitas.</p>
 <div class="notice">Esta herramienta prepara una <strong>solicitud orientativa</strong>. No constituye un presupuesto cerrado ni una oferta contractual. El precio definitivo requiere revisar medidas, materiales y estado de la obra.</div>
 <h2>1. Selecciona los trabajos</h2>
-<div id="choices" aria-label="Filtrar trabajos por categoría"></div>
+<div id="choices" role="group" aria-label="Filtrar trabajos por categoría" hidden>
+ <button type="button" class="category">Todos</button>
+ <button type="button" class="category" id="reformas-banos">Baño</button>
+ <button type="button" class="category" id="fontanero">Fontanería</button>
+ <button type="button" class="category" id="electricista">Electricidad</button>
+ <button type="button" class="category" id="pintura-pladur">Pintura y pladur</button>
+ <button type="button" class="category" id="parquet-suelos">Parquet y suelos</button>
+ <button type="button" class="category" id="aire-acondicionado">Climatización</button>
+ <button type="button" class="category" id="puertas-muebles">Puertas y muebles</button>
+ <button type="button" class="category" id="ventanas-persianas">Ventanas y persianas</button>
+ <button type="button" class="category">Otros trabajos</button>
+ <button type="button" class="category">Catálogo completo</button>
+</div>
 <label for="jobSearch">Buscar un trabajo en el catálogo</label><input id="jobSearch" type="search" placeholder="Ej.: cisterna, persiana, rodapié..." autocomplete="off"><p id="jobSearchStatus" class="muted" aria-live="polite"></p>
 <form id="form">
 <fieldset><legend>Trabajos solicitados (puedes elegir varios)</legend><div id="tasks"></div></fieldset>
@@ -236,7 +248,15 @@ function renderWorkMeasures(){
  }
 }
 const quantityFor=job=>simpleQuantities.has(job)?simpleQuantities.get(job):1;
-let visible='Todos';
+// El fragmento solo filtra el catálogo. Nunca selecciona ni envía trabajos.
+const detailJobs=(...sections)=>sections.flatMap(key=>detailedGroups['Catálogo · '+key]||[]);
+// Conservar la lista breve de «Todos» y las tarifas del catálogo original.
+groups['Climatización']=['Aire acondicionado',...detailJobs('Climatización')];
+groups['Puertas y muebles']=['Puertas',...detailJobs('Carpintería','Montaje y cocina').filter(name=>!/(lavadora|campana extractora)/i.test(name))];
+groups['Ventanas y persianas']=['Ventanas',...detailJobs('Persianas','Ventanas y cerramientos')];
+const filters=Array.from($('choices').querySelectorAll('button'));
+const entry=filters.find(button=>button.id && '#'+button.id===location.hash);
+let visible=entry?.textContent||'Todos';
 let requestId=null;
 let validApprovedQuotes=[];
 // Reservas globales de suministro, sin precios de productos concretos.
@@ -305,13 +325,18 @@ function vatLines(){
 function renderVAT(){const target=$('vatBreakdown');target.replaceChildren();for(const line of vatLines()){const p=document.createElement('p');p.textContent=line;target.append(p);}}
 $('vatChoice').addEventListener('change',renderVAT);
 function renderCategories(){
- $('choices').replaceChildren();
- for(const cat of ['Todos',...Object.keys(groups),'Catálogo completo']){
-  const b=document.createElement('button');b.type='button';b.className='category';
-  b.textContent=cat;b.setAttribute('aria-pressed',String(cat===visible));
-  b.addEventListener('click',()=>{visible=cat;$('jobSearch').value='';renderCategories();renderTasks();if(cat!=='Todos'&&cat!=='Catálogo completo')void trackWebActivity('category_interest',{category:cat});});
-  $('choices').append(b);
+ for(const button of filters){
+  button.setAttribute('aria-pressed',String(button.textContent===visible));
  }
+}
+for(const button of filters){
+ button.addEventListener('click',()=>{
+  visible=button.textContent;
+  $('jobSearch').value='';
+  renderCategories();
+  renderTasks();
+  if(Object.hasOwn(groups,visible))void trackWebActivity('category_interest',{category:visible});
+ });
 }
 function renderTasks(){
  $('tasks').replaceChildren();
@@ -327,7 +352,9 @@ function renderTasks(){
  }
  $('chat').textContent=selected.size
   ?'Has seleccionado '+selected.size+' trabajo(s). Puedes añadir otros de distintas categorías.'
-  :'¡Hola! Soy JJ. Cuéntame qué reparación o reforma necesitas.';
+  :Object.hasOwn(groups,visible)
+   ?visible+' · Marca uno o varios trabajos. También puedes cambiar de categoría.'
+   :'¡Hola! Soy JJ. Cuéntame qué reparación o reforma necesitas.';
 }
 function renderScopes(){
  $('scopeChecks').replaceChildren();
@@ -347,6 +374,7 @@ function renderScopes(){
 }
 $('jobSearch').addEventListener('input',renderTasks);
 renderCategories();renderTasks();renderScopes();renderWorkMeasures();
+$('choices').hidden=false;
 $('form').addEventListener('input',()=>{$('result').hidden=true;});
 $('form').addEventListener('change',()=>{$('result').hidden=true;});
 const conditionsNeedingVisit=new Set(['Grietas o desconchados','Humedad o moho','Desniveles o irregularidades','No lo sé']);
