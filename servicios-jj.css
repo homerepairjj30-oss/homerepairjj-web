@@ -20,7 +20,15 @@ h2{font-size:clamp(1.6rem,3.5vw,2.4rem)}
 h3{font-size:1.25rem}
 p{margin:.75rem 0 0}
 .intro p{font-size:1.12rem;max-width:61ch;margin:20px 0 28px}
-.intro .back{color:var(--sand)}
+.intro .ruta{padding:0;gap:6px 10px;color:var(--sand);font-size:.96rem;line-height:1.55}
+.ruta a{font-weight:700}
+.ruta [aria-current]{color:white}
+.medidas{padding-left:1.3em}
+.medidas li+li{margin-top:.7em}
+.medidas li::marker{font-weight:700}
+.guia{display:inline-block;margin-top:12px;font-weight:700}
+aside a.zona{display:inline;margin:0;font-weight:500}
+@media(max-width:380px){.intro h1{font-size:1.8rem;overflow-wrap:anywhere}article{padding-left:28px}}
 .actions{gap:12px}
 .actions a{padding:13px 22px;border-radius:32px;border:1px solid var(--sand);text-decoration:none;font-weight:700;line-height:1.4;text-align:center}
 .actions a:first-child{background:var(--sand);color:var(--ink);outline-color:white}
